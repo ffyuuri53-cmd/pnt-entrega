@@ -1,0 +1,513 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { soDigitos, type CadastroInput } from "@/lib/validacoes";
+
+export type CadastroStatus = "pendente" | "em_analise" | "aprovado" | "rejeitado";
+
+export interface HistoricoAcao {
+  id: string;
+  acao: string;
+  deStatus: CadastroStatus | null;
+  paraStatus: CadastroStatus;
+  autor: string;
+  nota?: string;
+  em: string;
+}
+
+export interface CadastroRecord {
+  id: string;
+  protocolo: string;
+  status: CadastroStatus;
+  criadoEm: string;
+  atualizadoEm: string;
+  origemIpHash: string;
+  atendente_nome: string;
+  atendente_matricula: string;
+  atendente_telefone: string;
+  loja_nome: string;
+  loja_cnpj: string;
+  loja_cep: string;
+  loja_cidade: string;
+  loja_uf: string;
+  loja_perfil: "loja" | "logistica";
+  lead_nome: string;
+  lead_cpf: string;
+  lead_email: string;
+  lead_telefone: string;
+  lead_interesse: "balcao" | "sacas" | "domicilio";
+  lead_observacoes: string | null;
+  consentimento: true;
+  historico: HistoricoAcao[];
+}
+
+export interface VisitaRecord {
+  id: string;
+  sessionId: string;
+  entradaEm: string;
+  saidaEm: string | null;
+  duracaoSegundos: number;
+  rota: string;
+  device: string;
+  referrer: string;
+  ipHash: string;
+  converteu: boolean;
+}
+
+export interface SecurityEvent {
+  id: string;
+  tipo: "rate_limit" | "scanner_bot" | "path_probe" | "auth_fail" | "csrf_origin" | "devtools_client";
+  severidade: "baixa" | "media" | "alta" | "critica";
+  ipHash: string;
+  rota: string;
+  detalhe: string;
+  bloqueado: boolean;
+  em: string;
+}
+
+export type Etapa3Modo = "whatsapp" | "agente_contato";
+
+export interface SystemConfig {
+  etapa3Modo: Etapa3Modo;
+  whatsappNumero: string;
+  siteTitle: string;
+  siteDescription: string;
+  logoFile: string;
+  faviconFile: string;
+  atualizadoEm: string;
+}
+
+interface DatabaseState {
+  cadastros: CadastroRecord[];
+  visitas: VisitaRecord[];
+  segurancaLogs: SecurityEvent[];
+  resumosEnviados: string[];
+  config: SystemConfig;
+}
+
+const DATA_DIR = path.resolve(process.cwd(), "data");
+const DB_FILE = path.join(DATA_DIR, "ponto-parceiro-db.json");
+
+function defaultConfig(): SystemConfig {
+  return {
+    etapa3Modo: "agente_contato",
+    whatsappNumero: "",
+    siteTitle: "Ponto Parceiro — Seja uma agência de entregas",
+    siteDescription: "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
+    logoFile: "",
+    faviconFile: "",
+    atualizadoEm: new Date().toISOString(),
+  };
+}
+
+function emptyState(): DatabaseState {
+  return {
+    cadastros: [],
+    visitas: [],
+    segurancaLogs: [],
+    resumosEnviados: [],
+    config: defaultConfig(),
+  };
+}
+
+let cachedState: DatabaseState | null = null;
+
+function loadState(): DatabaseState {
+  if (cachedState) return cachedState;
+  try {
+    if (fs.existsSync(DB_FILE)) {
+      const raw = fs.readFileSync(DB_FILE, "utf8");
+      const parsed = JSON.parse(raw) as Partial<DatabaseState>;
+      cachedState = {
+        cadastros: Array.isArray(parsed.cadastros) ? parsed.cadastros : [],
+        visitas: Array.isArray(parsed.visitas) ? parsed.visitas : [],
+        segurancaLogs: Array.isArray(parsed.segurancaLogs) ? parsed.segurancaLogs : [],
+        resumosEnviados: Array.isArray(parsed.resumosEnviados) ? parsed.resumosEnviados : [],
+        config: parsed.config?.etapa3Modo
+          ? {
+              ...defaultConfig(),
+              etapa3Modo: parsed.config.etapa3Modo === "whatsapp" ? "whatsapp" : "agente_contato",
+              whatsappNumero: typeof parsed.config.whatsappNumero === "string" ? parsed.config.whatsappNumero : "",
+              ...(typeof parsed.config.siteTitle === "string" && parsed.config.siteTitle ? { siteTitle: parsed.config.siteTitle } : {}),
+              ...(typeof parsed.config.siteDescription === "string" && parsed.config.siteDescription ? { siteDescription: parsed.config.siteDescription } : {}),
+              ...(typeof parsed.config.logoFile === "string" ? { logoFile: parsed.config.logoFile } : {}),
+              ...(typeof parsed.config.faviconFile === "string" ? { faviconFile: parsed.config.faviconFile } : {}),
+              atualizadoEm: parsed.config.atualizadoEm ?? new Date().toISOString(),
+            }
+          : defaultConfig(),
+      };
+      return cachedState;
+    }
+  } catch (err) {
+    console.error("[Store] Erro ao carregar banco local, iniciando limpo:", err);
+  }
+  cachedState = emptyState();
+  return cachedState;
+}
+
+function saveState(state: DatabaseState): void {
+  cachedState = state;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmp = `${DB_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), "utf8");
+    fs.renameSync(tmp, DB_FILE);
+  } catch (err) {
+    console.error("[Store] Falha ao persistir estado:", err);
+  }
+}
+
+export function resetStoreForTests(): void {
+  cachedState = emptyState();
+}
+
+function gerarProtocolo(): string {
+  const agora = new Date();
+  const y = agora.getFullYear();
+  const m = String(agora.getMonth() + 1).padStart(2, "0");
+  const d = String(agora.getDate()).padStart(2, "0");
+  const rand = crypto.randomBytes(2).toString("hex").toUpperCase();
+  return `PP-${y}${m}${d}-${rand}`;
+}
+
+export function createCadastro(input: CadastroInput, origemIpHash: string): CadastroRecord {
+  const state = loadState();
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const protocolo = gerarProtocolo();
+
+  const record: CadastroRecord = {
+    id,
+    protocolo,
+    status: "pendente",
+    criadoEm: now,
+    atualizadoEm: now,
+    origemIpHash,
+    atendente_nome: input.atendente_nome.trim(),
+    atendente_matricula: input.atendente_matricula.trim().toUpperCase(),
+    atendente_telefone: soDigitos(input.atendente_telefone),
+    loja_nome: input.loja_nome.trim(),
+    loja_cnpj: soDigitos(input.loja_cnpj),
+    loja_cep: soDigitos(input.loja_cep),
+    loja_cidade: input.loja_cidade.trim(),
+    loja_uf: input.loja_uf,
+    loja_perfil: input.loja_perfil,
+    lead_nome: input.lead_nome.trim(),
+    lead_cpf: soDigitos(input.lead_cpf),
+    lead_email: input.lead_email.trim().toLowerCase(),
+    lead_telefone: soDigitos(input.lead_telefone),
+    lead_interesse: input.lead_interesse,
+    lead_observacoes: input.lead_observacoes?.trim() || null,
+    consentimento: true,
+    historico: [
+      {
+        id: crypto.randomUUID(),
+        acao: "Cadastro concluído no site",
+        deStatus: null,
+        paraStatus: "pendente",
+        autor: `Atendente ${input.atendente_matricula.trim().toUpperCase()}`,
+        em: now,
+      },
+    ],
+  };
+
+  state.cadastros.unshift(record);
+  saveState(state);
+  return record;
+}
+
+export function getCadastroById(idOrProtocolo: string): CadastroRecord | undefined {
+  const state = loadState();
+  return state.cadastros.find(
+    (c) => c.id === idOrProtocolo || c.protocolo.toUpperCase() === idOrProtocolo.toUpperCase(),
+  );
+}
+
+export function updateCadastroStatus(
+  idOrProtocolo: string,
+  paraStatus: CadastroStatus,
+  autor: string,
+  nota?: string,
+): CadastroRecord | null {
+  const state = loadState();
+  const idx = state.cadastros.findIndex(
+    (c) => c.id === idOrProtocolo || c.protocolo.toUpperCase() === idOrProtocolo.toUpperCase(),
+  );
+  if (idx === -1) return null;
+
+  const current = state.cadastros[idx]!;
+  const now = new Date().toISOString();
+  const labels: Record<CadastroStatus, string> = {
+    pendente: "Retornado para Pendente",
+    em_analise: "Movido para Em Análise",
+    aprovado: "Cadastro Aprovado",
+    rejeitado: "Cadastro Rejeitado",
+  };
+
+  const entry: HistoricoAcao = {
+    id: crypto.randomUUID(),
+    acao: labels[paraStatus],
+    deStatus: current.status,
+    paraStatus,
+    autor,
+    em: now,
+    ...(nota ? { nota } : {}),
+  };
+
+  const updated: CadastroRecord = {
+    ...current,
+    status: paraStatus,
+    atualizadoEm: now,
+    historico: [entry, ...current.historico],
+  };
+
+  state.cadastros[idx] = updated;
+  saveState(state);
+  return updated;
+}
+
+export function listCadastros(opts?: {
+  status?: CadastroStatus | "all";
+  page?: number;
+  limit?: number;
+  search?: string;
+}): { items: CadastroRecord[]; total: number; page: number; totalPages: number } {
+  const state = loadState();
+  let items = state.cadastros;
+
+  if (opts?.status && opts.status !== "all") {
+    items = items.filter((c) => c.status === opts.status);
+  }
+
+  if (opts?.search) {
+    const q = opts.search.trim().toLowerCase();
+    items = items.filter(
+      (c) =>
+        c.protocolo.toLowerCase().includes(q) ||
+        c.loja_nome.toLowerCase().includes(q) ||
+        c.lead_nome.toLowerCase().includes(q) ||
+        c.loja_cidade.toLowerCase().includes(q) ||
+        c.atendente_matricula.toLowerCase().includes(q),
+    );
+  }
+
+  const limit = Math.max(1, Math.min(50, opts?.limit ?? 10));
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const page = Math.max(1, Math.min(totalPages, opts?.page ?? 1));
+  const start = (page - 1) * limit;
+
+  return {
+    items: items.slice(start, start + limit),
+    total,
+    page,
+    totalPages,
+  };
+}
+
+export function recordEntry(params: {
+  sessionId: string;
+  rota: string;
+  device: string;
+  referrer: string;
+  ipHash: string;
+}): VisitaRecord {
+  const state = loadState();
+  const existing = state.visitas.find((v) => v.sessionId === params.sessionId && !v.saidaEm);
+  if (existing) return existing;
+
+  const visita: VisitaRecord = {
+    id: crypto.randomUUID(),
+    sessionId: params.sessionId,
+    entradaEm: new Date().toISOString(),
+    saidaEm: null,
+    duracaoSegundos: 0,
+    rota: params.rota.slice(0, 120),
+    device: params.device.slice(0, 40),
+    referrer: params.referrer.slice(0, 200),
+    ipHash: params.ipHash,
+    converteu: false,
+  };
+
+  state.visitas.unshift(visita);
+  if (state.visitas.length > 5000) {
+    state.visitas = state.visitas.slice(0, 5000);
+  }
+  saveState(state);
+  return visita;
+}
+
+export function recordExit(params: {
+  sessionId: string;
+  duracaoSegundos?: number;
+  converteu?: boolean;
+}): VisitaRecord | null {
+  const state = loadState();
+  const idx = state.visitas.findIndex((v) => v.sessionId === params.sessionId);
+  if (idx === -1) return null;
+
+  const current = state.visitas[idx]!;
+  const now = new Date();
+  const computedDuration = Math.max(
+    0,
+    Math.round((now.getTime() - new Date(current.entradaEm).getTime()) / 1000),
+  );
+
+  const updated: VisitaRecord = {
+    ...current,
+    saidaEm: now.toISOString(),
+    duracaoSegundos: params.duracaoSegundos ?? computedDuration,
+    converteu: params.converteu ?? current.converteu,
+  };
+
+  state.visitas[idx] = updated;
+  saveState(state);
+  return updated;
+}
+
+export function listRecentVisitas(limit = 20): VisitaRecord[] {
+  const state = loadState();
+  return state.visitas.slice(0, limit);
+}
+
+export interface DailySummary {
+  data: string;
+  entradas: number;
+  saidas: number;
+  ativosAgora: number;
+  tempoMedioSegundos: number;
+  cadastrosHoje: number;
+  taxaConversao: number;
+  porStatus: Record<CadastroStatus, number>;
+  totalGeralCadastros: number;
+  topUFs: Array<{ uf: string; total: number }>;
+  porInteresse: Record<string, number>;
+}
+
+export function getDailySummary(dateStr?: string): DailySummary {
+  const state = loadState();
+  const targetDate = dateStr ?? new Date().toISOString().slice(0, 10);
+
+  const visitasDia = state.visitas.filter((v) => v.entradaEm.startsWith(targetDate));
+  const saidasDia = visitasDia.filter((v) => v.saidaEm !== null);
+  const ativosAgora = visitasDia.filter((v) => v.saidaEm === null).length;
+
+  const totalDuracao = saidasDia.reduce((acc, v) => acc + v.duracaoSegundos, 0);
+  const tempoMedioSegundos = saidasDia.length > 0 ? Math.round(totalDuracao / saidasDia.length) : 0;
+
+  const cadastrosDia = state.cadastros.filter((c) => c.criadoEm.startsWith(targetDate));
+  const entradas = visitasDia.length;
+  const cadastrosHoje = cadastrosDia.length;
+  const taxaConversao = entradas > 0 ? Number(((cadastrosHoje / entradas) * 100).toFixed(1)) : 0;
+
+  const porStatus: Record<CadastroStatus, number> = {
+    pendente: 0,
+    em_analise: 0,
+    aprovado: 0,
+    rejeitado: 0,
+  };
+  const ufMap = new Map<string, number>();
+  const porInteresse: Record<string, number> = { balcao: 0, sacas: 0, domicilio: 0 };
+
+  for (const c of state.cadastros) {
+    porStatus[c.status] += 1;
+    ufMap.set(c.loja_uf, (ufMap.get(c.loja_uf) ?? 0) + 1);
+    porInteresse[c.lead_interesse] = (porInteresse[c.lead_interesse] ?? 0) + 1;
+  }
+
+  const topUFs = [...ufMap.entries()]
+    .map(([uf, total]) => ({ uf, total }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 5);
+
+  return {
+    data: targetDate,
+    entradas,
+    saidas: saidasDia.length,
+    ativosAgora,
+    tempoMedioSegundos,
+    cadastrosHoje,
+    taxaConversao,
+    porStatus,
+    totalGeralCadastros: state.cadastros.length,
+    topUFs,
+    porInteresse,
+  };
+}
+
+export function recordSecurityEvent(
+  event: Omit<SecurityEvent, "id" | "em">,
+): SecurityEvent {
+  const state = loadState();
+  const entry: SecurityEvent = {
+    ...event,
+    id: crypto.randomUUID(),
+    em: new Date().toISOString(),
+  };
+  state.segurancaLogs.unshift(entry);
+  if (state.segurancaLogs.length > 1000) {
+    state.segurancaLogs = state.segurancaLogs.slice(0, 1000);
+  }
+  saveState(state);
+  return entry;
+}
+
+export function getSecurityStats(limit = 15): {
+  totalEventos: number;
+  totalBloqueados: number;
+  ultimas24h: number;
+  recentes: SecurityEvent[];
+} {
+  const state = loadState();
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  return {
+    totalEventos: state.segurancaLogs.length,
+    totalBloqueados: state.segurancaLogs.filter((e) => e.bloqueado).length,
+    ultimas24h: state.segurancaLogs.filter((e) => new Date(e.em).getTime() >= cutoff).length,
+    recentes: state.segurancaLogs.slice(0, limit),
+  };
+}
+
+export function getSystemConfig(): SystemConfig {
+  return loadState().config;
+}
+
+export function updateSystemConfig(
+  patch: Partial<
+    Pick<
+      SystemConfig,
+      "etapa3Modo" | "whatsappNumero" | "siteTitle" | "siteDescription" | "logoFile" | "faviconFile"
+    >
+  >,
+): SystemConfig {
+  const state = loadState();
+  const next: SystemConfig = {
+    etapa3Modo: patch.etapa3Modo ?? state.config.etapa3Modo,
+    whatsappNumero: patch.whatsappNumero !== undefined ? soDigitos(patch.whatsappNumero) : state.config.whatsappNumero,
+    siteTitle: patch.siteTitle !== undefined ? patch.siteTitle.trim().slice(0, 120) : state.config.siteTitle,
+    siteDescription:
+      patch.siteDescription !== undefined ? patch.siteDescription.trim().slice(0, 220) : state.config.siteDescription,
+    logoFile: patch.logoFile !== undefined ? patch.logoFile : state.config.logoFile,
+    faviconFile: patch.faviconFile !== undefined ? patch.faviconFile : state.config.faviconFile,
+    atualizadoEm: new Date().toISOString(),
+  };
+  state.config = next;
+  saveState(state);
+  return next;
+}
+
+export function buildWhatsAppRedirectUrl(c: CadastroRecord): string | null {
+  const cfg = getSystemConfig();
+  if (cfg.etapa3Modo !== "whatsapp" || !cfg.whatsappNumero) return null;
+  const digits = cfg.whatsappNumero.startsWith("55") ? cfg.whatsappNumero : `55${cfg.whatsappNumero}`;
+  const msg = [
+    `Olá! Acabei de concluir o cadastro de Ponto Parceiro.`,
+    `Protocolo: ${c.protocolo}`,
+    `Loja: ${c.loja_nome} (${c.loja_cidade}/${c.loja_uf})`,
+    `Responsável: ${c.lead_nome}`,
+    `Atendente: ${c.atendente_nome} (${c.atendente_matricula})`,
+  ].join("\n");
+  return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+}
