@@ -147,16 +147,14 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
       );
     }
 
-    const record = createCadastro(parsed.data, ipHash);
+    const cfg = getSystemConfig();
+    const intendedMode =
+      cfg.etapa3Modo === "whatsapp" && Boolean(cfg.whatsappNumero) ? "whatsapp" : "agente_contato";
+    const record = createCadastro(parsed.data, ipHash, intendedMode);
     void notifyNewCadastro(record);
 
-    const cfg = getSystemConfig();
     const whatsappUrl = buildWhatsAppRedirectUrl(record);
-    const effectiveMode = whatsappUrl
-      ? "whatsapp"
-      : cfg.etapa3Modo === "whatsapp"
-        ? "agente_contato"
-        : cfg.etapa3Modo;
+    const effectiveMode = whatsappUrl ? "whatsapp" : "agente_contato";
 
     return json(
       {

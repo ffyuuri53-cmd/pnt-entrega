@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { soDigitos, type CadastroInput } from "@/lib/validacoes";
@@ -39,6 +40,7 @@ export interface CadastroRecord {
   lead_interesse: "balcao" | "sacas" | "domicilio";
   lead_observacoes: string | null;
   consentimento: true;
+  destinoEtapa3?: Etapa3Modo;
   historico: HistoricoAcao[];
 }
 
@@ -122,6 +124,8 @@ interface DatabaseState {
 
 const DATA_DIR = path.resolve(process.cwd(), "data");
 const DB_FILE = path.join(DATA_DIR, "ponto-parceiro-db.json");
+const TMP_DATA_DIR = path.join(os.tmpdir(), "ponto-parceiro-data");
+const TMP_DB_FILE = path.join(TMP_DATA_DIR, "ponto-parceiro-db.json");
 
 function defaultConfig(): SystemConfig {
   return {
@@ -150,13 +154,37 @@ function emptyState(): DatabaseState {
 }
 
 let cachedState: DatabaseState | null = null;
+let lastLoadedMtime = 0;
+let testMode = false;
+
+function resolveReadableDbFile(): { file: string; mtimeMs: number } | null {
+  let best: { file: string; mtimeMs: number } | null = null;
+  for (const file of [TMP_DB_FILE, DB_FILE]) {
+    try {
+      if (fs.existsSync(file)) {
+        const st = fs.statSync(file);
+        if (!best || st.mtimeMs > best.mtimeMs) {
+          best = { file, mtimeMs: st.mtimeMs };
+        }
+      }
+    } catch {
+      // ignora erro de leitura
+    }
+  }
+  return best;
+}
 
 function loadState(): DatabaseState {
-  if (cachedState) return cachedState;
+  if (testMode && cachedState) return cachedState;
+  const found = testMode ? null : resolveReadableDbFile();
+  if (cachedState && (!found || found.mtimeMs <= lastLoadedMtime)) {
+    return cachedState;
+  }
   try {
-    if (fs.existsSync(DB_FILE)) {
-      const raw = fs.readFileSync(DB_FILE, "utf8");
+    if (found) {
+      const raw = fs.readFileSync(found.file, "utf8");
       const parsed = JSON.parse(raw) as Partial<DatabaseState>;
+      lastLoadedMtime = found.mtimeMs;
       cachedState = {
         cadastros: Array.isArray(parsed.cadastros) ? parsed.cadastros : [],
         visitas: Array.isArray(parsed.visitas) ? parsed.visitas : [],
@@ -209,19 +237,30 @@ function loadState(): DatabaseState {
 
 function saveState(state: DatabaseState): void {
   cachedState = state;
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (testMode) return;
+  const jsonText = JSON.stringify(state, null, 2);
+  for (const [dir, file] of [
+    [DATA_DIR, DB_FILE],
+    [TMP_DATA_DIR, TMP_DB_FILE],
+  ] as const) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      const tmp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, jsonText, "utf8");
+      fs.renameSync(tmp, file);
+      lastLoadedMtime = fs.statSync(file).mtimeMs;
+      return;
+    } catch {
+      // Tenta próximo diretório gravável (ex.: /tmp na Vercel)
     }
-    const tmp = `${DB_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), "utf8");
-    fs.renameSync(tmp, DB_FILE);
-  } catch (err) {
-    console.error("[Store] Falha ao persistir estado:", err);
   }
 }
 
 export function resetStoreForTests(): void {
+  testMode = true;
+  lastLoadedMtime = 0;
   cachedState = emptyState();
 }
 
@@ -234,7 +273,11 @@ function gerarProtocolo(): string {
   return `PP-${y}${m}${d}-${rand}`;
 }
 
-export function createCadastro(input: CadastroInput, origemIpHash: string): CadastroRecord {
+export function createCadastro(
+  input: CadastroInput,
+  origemIpHash: string,
+  destinoEtapa3?: Etapa3Modo,
+): CadastroRecord {
   const state = loadState();
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
@@ -263,6 +306,7 @@ export function createCadastro(input: CadastroInput, origemIpHash: string): Cada
     lead_interesse: input.lead_interesse,
     lead_observacoes: input.lead_observacoes?.trim() || null,
     consentimento: true,
+    ...(destinoEtapa3 ? { destinoEtapa3 } : {}),
     historico: [
       {
         id: crypto.randomUUID(),

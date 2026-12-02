@@ -123,6 +123,7 @@ interface CadastroItem {
   lead_interesse: "balcao" | "sacas" | "domicilio";
   lead_observacoes: string | null;
   consentimento: boolean;
+  destinoEtapa3?: "whatsapp" | "agente_contato";
   historico: Array<{
     id: string;
     acao: string;
@@ -789,11 +790,24 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                       </div>
                       <div className="mt-1 text-sm font-bold">{c.lead_nome}</div>
                       <div className="text-xs font-medium text-foreground/80">{c.loja_nome}</div>
-                      <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                         <span>{c.lead_telefone}</span>
                         <span>·</span>
                         <span>
                           {c.loja_cidade}/{c.loja_uf}
+                        </span>
+                      </div>
+                      <div className="mt-2">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            c.destinoEtapa3 === "whatsapp"
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                              : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                          }`}
+                        >
+                          {c.destinoEtapa3 === "whatsapp"
+                            ? "📲 Redirecionado p/ WhatsApp"
+                            : "⏳ Aguardando contato do agente"}
                         </span>
                       </div>
                     </button>
@@ -816,11 +830,24 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                           {selected.loja_nome} · IP Hash: {selected.origemIpHash}
                         </p>
                       </div>
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_BADGE[selected.status].cls}`}
-                      >
-                        {STATUS_BADGE[selected.status].label}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${
+                            selected.destinoEtapa3 === "whatsapp"
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                              : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                          }`}
+                        >
+                          {selected.destinoEtapa3 === "whatsapp"
+                            ? "📲 Redirecionado p/ WhatsApp"
+                            : "⏳ Aguardando contato do agente"}
+                        </span>
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_BADGE[selected.status].cls}`}
+                        >
+                          {STATUS_BADGE[selected.status].label}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="mt-4 grid gap-3 text-xs sm:grid-cols-2">
