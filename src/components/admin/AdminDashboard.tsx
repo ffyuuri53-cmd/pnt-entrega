@@ -108,6 +108,8 @@ interface OverviewResponse {
     logoFile: string;
     faviconFile: string;
     themeId?: BrandThemeId;
+    whatsappMensagemTemplate?: string;
+    mensagemAtendimento?: string;
     atualizadoEm: string;
   };
 }
@@ -203,6 +205,8 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [siteDescription, setSiteDescription] = useState("");
   const [etapa3Modo, setEtapa3Modo] = useState<"whatsapp" | "agente_contato">("agente_contato");
   const [whatsappNumero, setWhatsappNumero] = useState("");
+  const [whatsappMensagemTemplate, setWhatsappMensagemTemplate] = useState("");
+  const [mensagemAtendimento, setMensagemAtendimento] = useState("");
   const [themeId, setThemeId] = useState<BrandThemeId>("ml-express");
   const [brandVersion, setBrandVersion] = useState("1");
   const [localPreviews, setLocalPreviews] = useState<Partial<Record<AssetKind, string>>>({});
@@ -255,6 +259,8 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         setSiteDescription(data.config.siteDescription);
         setEtapa3Modo(data.config.etapa3Modo);
         setWhatsappNumero(data.config.whatsappNumero);
+        setWhatsappMensagemTemplate(data.config.whatsappMensagemTemplate ?? "");
+        setMensagemAtendimento(data.config.mensagemAtendimento ?? "");
         if (data.config.themeId) {
           setThemeId(data.config.themeId);
           applyBrandTheme(data.config.themeId);
@@ -349,6 +355,8 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       siteDescription: string;
       etapa3Modo: "whatsapp" | "agente_contato";
       whatsappNumero: string;
+      whatsappMensagemTemplate: string;
+      mensagemAtendimento: string;
       themeId: BrandThemeId;
     }>,
     toastMsg = "Configuração salva e sincronizada.",
@@ -369,7 +377,15 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   async function handleSaveBrand(e: React.FormEvent) {
     e.preventDefault();
     await saveBrandPatch(
-      { siteTitle, siteDescription, etapa3Modo, whatsappNumero, themeId },
+      {
+        siteTitle,
+        siteDescription,
+        etapa3Modo,
+        whatsappNumero,
+        whatsappMensagemTemplate,
+        mensagemAtendimento,
+        themeId,
+      },
       "Configurações de marca e atendimento sincronizadas.",
     );
   }
@@ -522,7 +538,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   e.currentTarget.src = "/logo.png";
                 }
               }}
-              className="h-9 w-9 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm"
+              className="h-9 w-auto max-w-[140px] shrink-0 object-contain"
             />
             <div>
               <h1 className="text-sm font-extrabold leading-tight">
@@ -1170,6 +1186,34 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                     className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs outline-none focus:border-primary"
                   />
                 </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold">
+                    Mensagem de Abordagem no WhatsApp
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={whatsappMensagemTemplate}
+                    onChange={(e) => setWhatsappMensagemTemplate(e.target.value)}
+                    placeholder="Olá! Acabei de concluir meu cadastro... Protocolo: {protocolo}"
+                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs outline-none focus:border-primary"
+                  />
+                  <p className="mt-1 text-[10px] text-muted-foreground">
+                    Variáveis: <code>{"{protocolo}"}</code>, <code>{"{lead}"}</code>,{" "}
+                    <code>{"{loja}"}</code>, <code>{"{cidade}"}</code>, <code>{"{uf}"}</code>
+                  </p>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold">
+                    Mensagem Pós-Cadastro (Aguardando Atendimento)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={mensagemAtendimento}
+                    onChange={(e) => setMensagemAtendimento(e.target.value)}
+                    placeholder="Recebemos sua solicitação! Um agente entrará em contato..."
+                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs outline-none focus:border-primary"
+                  />
+                </div>
               </div>
 
               <div>
@@ -1238,7 +1282,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                         onError={(e) => {
                           e.currentTarget.src = "/logo.png";
                         }}
-                        className="h-6 w-6 rounded-full bg-white p-0.5 object-contain"
+                        className="h-6 w-auto max-w-[90px] object-contain"
                       />
                       <span className="text-[11px] font-extrabold">Ponto de Coleta</span>
                     </div>
@@ -1317,12 +1361,12 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                           onError={(e) => {
                             e.currentTarget.src = ASSET_META[kind].fallback;
                           }}
-                          className={`bg-white p-0.5 object-cover ${
+                          className={`object-contain ${
                             kind === "favicon"
                               ? "h-8 w-8 rounded-full"
                               : kind === "logo"
-                                ? "h-8 w-8 rounded object-contain"
-                                : "h-10 w-16 rounded"
+                                ? "h-9 w-auto max-w-[110px]"
+                                : "h-10 w-16 rounded object-cover"
                           }`}
                         />
                       </div>

@@ -114,6 +114,8 @@ export interface SystemConfig {
   operacaoFile?: string;
   fachadaFile?: string;
   themeId?: BrandThemeId;
+  whatsappMensagemTemplate?: string;
+  mensagemAtendimento?: string;
   atualizadoEm: string;
 }
 
@@ -152,6 +154,10 @@ function defaultConfig(): SystemConfig {
     logoFile: "logo.png",
     faviconFile: "favicon.png",
     themeId: "ml-express",
+    whatsappMensagemTemplate:
+      "Olá! Acabei de concluir meu cadastro como Ponto de Coleta.\nProtocolo: {protocolo}\nLoja: {loja} ({cidade}/{uf})\nResponsável: {lead}",
+    mensagemAtendimento:
+      "Recebemos sua solicitação! Um agente da nossa equipe de atendimento online entrará em contato em breve pelo WhatsApp informado.",
     atualizadoEm: new Date().toISOString(),
   };
 }
@@ -239,6 +245,14 @@ function loadState(): DatabaseState {
                 ? { fachadaFile: parsed.config.fachadaFile }
                 : {}),
               ...(isValidThemeId(parsed.config.themeId) ? { themeId: parsed.config.themeId } : {}),
+              ...(typeof parsed.config.whatsappMensagemTemplate === "string" &&
+              parsed.config.whatsappMensagemTemplate
+                ? { whatsappMensagemTemplate: parsed.config.whatsappMensagemTemplate }
+                : {}),
+              ...(typeof parsed.config.mensagemAtendimento === "string" &&
+              parsed.config.mensagemAtendimento
+                ? { mensagemAtendimento: parsed.config.mensagemAtendimento }
+                : {}),
               atualizadoEm: parsed.config.atualizadoEm ?? new Date().toISOString(),
             }
           : defaultConfig(),
@@ -695,6 +709,8 @@ export function updateSystemConfig(
       | "operacaoFile"
       | "fachadaFile"
       | "themeId"
+      | "whatsappMensagemTemplate"
+      | "mensagemAtendimento"
     >
   >,
 ): SystemConfig {
@@ -733,6 +749,16 @@ export function updateSystemConfig(
       : state.config.themeId
         ? { themeId: state.config.themeId }
         : {}),
+    ...(patch.whatsappMensagemTemplate !== undefined
+      ? { whatsappMensagemTemplate: patch.whatsappMensagemTemplate.trim().slice(0, 600) }
+      : state.config.whatsappMensagemTemplate
+        ? { whatsappMensagemTemplate: state.config.whatsappMensagemTemplate }
+        : {}),
+    ...(patch.mensagemAtendimento !== undefined
+      ? { mensagemAtendimento: patch.mensagemAtendimento.trim().slice(0, 400) }
+      : state.config.mensagemAtendimento
+        ? { mensagemAtendimento: state.config.mensagemAtendimento }
+        : {}),
     atualizadoEm: new Date().toISOString(),
   };
   state.config = next;
@@ -746,13 +772,17 @@ export function buildWhatsAppRedirectUrl(c: CadastroRecord): string | null {
   const digits = cfg.whatsappNumero.startsWith("55")
     ? cfg.whatsappNumero
     : `55${cfg.whatsappNumero}`;
-  const msg = [
-    `Olá! Acabei de concluir o cadastro de Ponto Parceiro.`,
-    `Protocolo: ${c.protocolo}`,
-    `Loja: ${c.loja_nome} (${c.loja_cidade}/${c.loja_uf})`,
-    `Responsável: ${c.lead_nome}`,
-    `Atendente: ${c.atendente_nome} (${c.atendente_matricula})`,
-  ].join("\n");
+  const template =
+    cfg.whatsappMensagemTemplate ||
+    "Olá! Acabei de concluir meu cadastro como Ponto de Coleta.\nProtocolo: {protocolo}\nLoja: {loja} ({cidade}/{uf})\nResponsável: {lead}";
+  const msg = template
+    .replace(/\{protocolo\}/gi, c.protocolo)
+    .replace(/\{lead\}/gi, c.lead_nome)
+    .replace(/\{loja\}/gi, c.loja_nome)
+    .replace(/\{cidade\}/gi, c.loja_cidade)
+    .replace(/\{uf\}/gi, c.loja_uf)
+    .replace(/\{atendente\}/gi, c.atendente_nome)
+    .replace(/\{matricula\}/gi, c.atendente_matricula);
   return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
 }
 

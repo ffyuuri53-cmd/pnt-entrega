@@ -72,7 +72,7 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
                   e.currentTarget.src = "/logo.png";
                 }
               }}
-              className="h-10 w-10 shrink-0 rounded-xl bg-white p-1 object-contain shadow-sm"
+              className="h-10 w-auto max-w-[140px] shrink-0 object-contain"
             />
             <div>
               <h1 className="text-base font-extrabold leading-tight">Painel de Gerenciamento</h1>

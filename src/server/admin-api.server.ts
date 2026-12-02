@@ -65,6 +65,8 @@ const brandUpdateSchema = z.object({
     .transform((v) => v.replace(/\D/g, ""))
     .optional(),
   themeId: z.string().refine(isValidThemeId).optional(),
+  whatsappMensagemTemplate: z.string().trim().max(600).optional(),
+  mensagemAtendimento: z.string().trim().max(400).optional(),
 });
 
 export async function handleAdminApiRequest(
@@ -183,6 +185,10 @@ export async function handleAdminApiRequest(
     if (parsed.data.etapa3Modo !== undefined) patch.etapa3Modo = parsed.data.etapa3Modo;
     if (parsed.data.whatsappNumero !== undefined) patch.whatsappNumero = parsed.data.whatsappNumero;
     if (parsed.data.themeId !== undefined) patch.themeId = parsed.data.themeId;
+    if (parsed.data.whatsappMensagemTemplate !== undefined)
+      patch.whatsappMensagemTemplate = parsed.data.whatsappMensagemTemplate;
+    if (parsed.data.mensagemAtendimento !== undefined)
+      patch.mensagemAtendimento = parsed.data.mensagemAtendimento;
     const config = updateSystemConfig(patch);
     return json({ ok: true, config });
   }

@@ -101,6 +101,7 @@ export function CadastroEtapas() {
   const [etapa3Modo, setEtapa3Modo] = useState<"whatsapp" | "agente_contato">("agente_contato");
   const [whatsappConfigurado, setWhatsappConfigurado] = useState(false);
   const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
+  const [mensagemAtendimento, setMensagemAtendimento] = useState("");
 
   useEffect(() => {
     fetch("/api/config/public")
@@ -109,12 +110,14 @@ export function CadastroEtapas() {
           r.json() as Promise<{
             etapa3Modo?: "whatsapp" | "agente_contato";
             whatsappConfigurado?: boolean;
+            mensagemAtendimento?: string;
           }>,
       )
       .then((cfg) => {
         if (cfg.etapa3Modo) setEtapa3Modo(cfg.etapa3Modo);
         if (typeof cfg.whatsappConfigurado === "boolean")
           setWhatsappConfigurado(cfg.whatsappConfigurado);
+        if (cfg.mensagemAtendimento) setMensagemAtendimento(cfg.mensagemAtendimento);
       })
       .catch(() => {});
   }, []);
@@ -267,6 +270,7 @@ export function CadastroEtapas() {
         protocolo?: string;
         etapa3Modo?: "whatsapp" | "agente_contato";
         whatsappUrl?: string | null;
+        mensagemAtendimento?: string;
         error?: string;
       };
 
@@ -284,6 +288,7 @@ export function CadastroEtapas() {
       markTelemetryConverted();
       trackPixelClick("cadastro_enviado");
       if (body.etapa3Modo) setEtapa3Modo(body.etapa3Modo);
+      if (body.mensagemAtendimento) setMensagemAtendimento(body.mensagemAtendimento);
       setWhatsappUrl(body.whatsappUrl ?? null);
       setProtocolo(body.protocolo ?? "PP-REGISTRADO");
       if (body.etapa3Modo === "whatsapp" && body.whatsappUrl && typeof window !== "undefined") {
@@ -314,8 +319,13 @@ export function CadastroEtapas() {
           </p>
         ) : (
           <p className="mt-2 text-muted-foreground">
-            Recebemos os dados de <strong>{val("loja_nome")}</strong>! Um agente parceiro vai entrar
-            em contato com você em breve para continuar e finalizar o processo de cadastro.
+            {mensagemAtendimento || (
+              <>
+                Recebemos os dados de <strong>{val("loja_nome")}</strong>! Um agente parceiro vai
+                entrar em contato com você em breve para continuar e finalizar o processo de
+                cadastro.
+              </>
+            )}
           </p>
         )}
         <div className="mx-auto mt-5 inline-flex items-center gap-2 rounded-2xl border border-brand/50 bg-brand/15 px-4 py-2.5 text-sm font-bold text-foreground">

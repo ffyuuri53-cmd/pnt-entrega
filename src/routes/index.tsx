@@ -83,7 +83,7 @@ function BrandLogo({
             e.currentTarget.src = "/logo.png";
           }
         }}
-        className="h-9 w-9 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm"
+        className="h-10 w-auto max-w-[160px] shrink-0 object-contain"
       />
       <div className={darkText ? "text-brand-foreground" : ""}>
         <span className="block text-sm font-extrabold leading-none tracking-tight">

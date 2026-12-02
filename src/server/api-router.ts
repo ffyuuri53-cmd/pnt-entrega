@@ -68,6 +68,9 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
       hasCustomLogo: Boolean(cfg.logoFile),
       hasCustomFavicon: Boolean(cfg.faviconFile),
       themeId: cfg.themeId ?? "ml-express",
+      mensagemAtendimento:
+        cfg.mensagemAtendimento ??
+        "Recebemos sua solicitação! Um agente da nossa equipe de atendimento online entrará em contato em breve pelo WhatsApp informado.",
       atualizadoEm: cfg.atualizadoEm,
     });
   }
@@ -174,6 +177,7 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
         protocolo: record.protocolo,
         etapa3Modo: effectiveMode,
         whatsappUrl,
+        mensagemAtendimento: cfg.mensagemAtendimento ?? "",
       },
       201,
     );
