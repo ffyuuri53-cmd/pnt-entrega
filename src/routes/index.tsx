@@ -74,7 +74,7 @@ function BrandLogo({
   const logoSrc = hasCustomLogo ? `/api/brand/logo?v=${encodeURIComponent(version)}` : "/logo.png";
 
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-3">
       <img
         src={logoSrc}
         alt="Logo Ponto de Coleta"
@@ -85,11 +85,25 @@ function BrandLogo({
         }}
         className="h-10 w-auto max-w-[160px] shrink-0 object-contain"
       />
+      <span
+        aria-hidden="true"
+        className={`hidden h-7 w-px sm:block ${darkText ? "bg-black/15" : "bg-white/15"}`}
+      />
       <div className={darkText ? "text-brand-foreground" : ""}>
-        <span className="block text-sm font-extrabold leading-none tracking-tight">
+        <span className="block text-[15px] font-extrabold leading-tight tracking-[-0.015em] sm:text-base">
           Ponto de Coleta
         </span>
-        <span className="text-[11px] opacity-80">Atendimento & Suporte</span>
+        <span
+          className={`mt-0.5 inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] ${
+            darkText ? "text-brand-foreground/75" : "text-ink-foreground/75"
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`size-1.5 rounded-full ${darkText ? "bg-emerald-700" : "bg-emerald-400"}`}
+          />
+          Atendimento & Suporte
+        </span>
       </div>
     </div>
   );
@@ -195,13 +209,14 @@ function Index() {
 
           <div className="relative mx-auto max-w-5xl px-5 py-14 sm:py-20">
             <div className="max-w-xl">
-              <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-brand">
+              <span className="inline-flex items-center gap-2 rounded-full border border-brand/35 bg-brand/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-brand backdrop-blur-xs">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
                 Pontos de Coleta · Atendimento Online
               </span>
-              <h1 className="mt-2.5 text-3xl font-extrabold leading-[1.15] tracking-tight sm:text-4xl">
+              <h1 className="mt-4 text-3xl font-extrabold leading-[1.12] tracking-[-0.02em] text-white drop-shadow-xs sm:text-[40px]">
                 {brand.siteTitle}
               </h1>
-              <p className="mt-3 text-sm leading-relaxed text-white/85 sm:text-base">
+              <p className="mt-3.5 max-w-lg text-[15px] leading-relaxed text-white/90 sm:text-base">
                 {brand.siteDescription}
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-3">

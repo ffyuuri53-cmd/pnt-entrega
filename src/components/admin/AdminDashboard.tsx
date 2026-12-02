@@ -1284,7 +1284,16 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                         }}
                         className="h-6 w-auto max-w-[90px] object-contain"
                       />
-                      <span className="text-[11px] font-extrabold">Ponto de Coleta</span>
+                      <span aria-hidden="true" className="h-4 w-px bg-black/15" />
+                      <div>
+                        <span className="block text-[11px] font-extrabold leading-tight tracking-tight">
+                          Ponto de Coleta
+                        </span>
+                        <span className="flex items-center gap-1 text-[8px] font-semibold uppercase tracking-wider text-brand-foreground/75">
+                          <span className="size-1 rounded-full bg-emerald-700" />
+                          Atendimento & Suporte
+                        </span>
+                      </div>
                     </div>
                     <span className="rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
                       Cadastrar
