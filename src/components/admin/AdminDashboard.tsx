@@ -516,39 +516,45 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       <main className="mx-auto max-w-6xl px-4 py-6">
         {tab === "overview" && overview && (
           <div className="space-y-6">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
                   label: "Leads Hoje",
                   value: overview.summary.cadastrosHoje,
                   sub: `Total geral: ${overview.summary.totalGeralCadastros}`,
                   icon: FileCheck2,
+                  iconCls: "bg-brand/20 text-brand-foreground dark:text-brand",
                 },
                 {
                   label: "Acessos Hoje",
                   value: overview.summary.entradas,
                   sub: `Ativos agora: ${overview.summary.ativosAgora}`,
                   icon: Activity,
+                  iconCls: "bg-sky-500/15 text-sky-500",
                 },
                 {
                   label: "Cliques / Conversão",
                   value: `${overview.summary.cliquesHoje ?? 0} (${overview.summary.taxaCliqueConversao ?? overview.summary.taxaConversao}%)`,
                   sub: `Total cliques: ${overview.summary.totalCliques ?? 0} · Tempo médio: ${overview.summary.tempoMedioSegundos}s`,
                   icon: Users,
+                  iconCls: "bg-emerald-500/15 text-emerald-500",
                 },
                 {
                   label: "Bloqueios de Segurança",
                   value: overview.security.totalBloqueados,
                   sub: `Últimas 24h: ${overview.security.ultimas24h}`,
                   icon: ShieldAlert,
+                  iconCls: "bg-rose-500/15 text-rose-500",
                 },
-              ].map(({ label, value, sub, icon: Icon }) => (
-                <div key={label} className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
-                  <div className="flex items-center justify-between">
+              ].map(({ label, value, sub, icon: Icon, iconCls }) => (
+                <div key={label} className={`${CARD_3D} p-5 transition hover:-translate-y-0.5`}>
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-muted-foreground">{label}</span>
-                    <Icon className="size-4 text-primary" />
+                    <span className={`grid size-8 place-items-center rounded-xl ${iconCls}`}>
+                      <Icon className="size-4" />
+                    </span>
                   </div>
-                  <div className="mt-2 text-2xl font-extrabold">{value}</div>
+                  <div className="mt-3 text-2xl font-extrabold tracking-tight">{value}</div>
                   <div className="mt-1 text-[11px] text-muted-foreground">{sub}</div>
                 </div>
               ))}
@@ -940,20 +946,46 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-bold">Modo Pós-Cadastro</label>
-                  <CustomSelect
-                    value={etapa3Modo}
-                    onChange={(v) => setEtapa3Modo(v)}
-                    options={[
-                      { value: "agente_contato", label: "Agente entra em contato" },
-                      { value: "whatsapp", label: "Redirecionar para WhatsApp" },
-                    ]}
-                  />
+              <div className="space-y-3 rounded-2xl border border-border/70 bg-muted/30 p-3.5">
+                <div className="text-xs font-extrabold">Comportamento Pós-Cadastro (Etapa 3)</div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 text-xs transition hover:border-primary/60">
+                    <input
+                      type="checkbox"
+                      checked={etapa3Modo === "whatsapp"}
+                      onChange={(e) =>
+                        setEtapa3Modo(e.target.checked ? "whatsapp" : "agente_contato")
+                      }
+                      className="mt-0.5 size-4 accent-primary"
+                    />
+                    <div>
+                      <div className="font-bold">Redirecionar direto ao WhatsApp</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Desmarque para desabilitar o redirecionamento automático.
+                      </div>
+                    </div>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 text-xs transition hover:border-primary/60">
+                    <input
+                      type="checkbox"
+                      checked={etapa3Modo === "agente_contato"}
+                      onChange={(e) =>
+                        setEtapa3Modo(e.target.checked ? "agente_contato" : "whatsapp")
+                      }
+                      className="mt-0.5 size-4 accent-primary"
+                    />
+                    <div>
+                      <div className="font-bold">Aguardar contato do agente</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Exibe protocolo e confirma que a equipe entrará em contato.
+                      </div>
+                    </div>
+                  </label>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold">WhatsApp de Suporte</label>
+                  <label className="mb-1 block text-xs font-bold">
+                    WhatsApp de Suporte (DDI + DDD + Número)
+                  </label>
                   <input
                     value={whatsappNumero}
                     onChange={(e) => setWhatsappNumero(e.target.value)}
@@ -1010,59 +1042,132 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               </button>
             </form>
 
-            <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-5">
-              <h2 className="text-sm font-extrabold">
-                Imagens do Site (Anexar, Arrastar ou Colar)
-              </h2>
-              <div className="space-y-3 text-xs">
-                {(["logo", "favicon", "hero", "operacao", "fachada"] as const).map((kind) => (
-                  <div
-                    key={kind}
-                    tabIndex={0}
-                    onPaste={(e) => handlePasteAsset(kind, e)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      handleFileInput(kind, e.dataTransfer.files?.[0]);
-                    }}
-                    className="rounded-xl border border-dashed border-border p-3 outline-none transition focus:border-primary"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold">{ASSET_META[kind].label}</span>
+            <div className="space-y-5 lg:col-span-5">
+              {/* Preview em Tempo Real */}
+              <div className={`${CARD_3D} overflow-hidden p-4`}>
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="text-sm font-extrabold">Preview em Tempo Real</h2>
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-500">
+                    Ao vivo
+                  </span>
+                </div>
+                <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-inner">
+                  <div className="flex items-center justify-between bg-brand px-3 py-2 text-brand-foreground">
+                    <div className="flex items-center gap-2">
                       <img
-                        src={`/api/brand/${kind}?v=${encodeURIComponent(brandVersion)}`}
-                        alt={kind}
+                        src={`/api/brand/logo?v=${encodeURIComponent(brandVersion)}`}
+                        alt="Logo preview"
                         onError={(e) => {
-                          e.currentTarget.src = ASSET_META[kind].fallback;
+                          e.currentTarget.src = "/logo.png";
                         }}
-                        className={`bg-white p-0.5 object-cover ${
-                          kind === "favicon"
-                            ? "h-8 w-8 rounded-full"
-                            : kind === "logo"
-                              ? "h-8 w-8 rounded object-contain"
-                              : "h-10 w-16 rounded"
-                        }`}
+                        className="h-6 w-6 rounded-full bg-white p-0.5 object-contain"
                       />
+                      <span className="text-[11px] font-extrabold">Ponto de Coleta</span>
                     </div>
-                    <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                      <ClipboardPaste className="mr-1 inline size-3.5 align-text-bottom text-primary" />
-                      Clique aqui e pressione{" "}
-                      <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                        Ctrl+V
-                      </kbd>{" "}
-                      para colar, ou arraste / anexe:
-                    </p>
-                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 font-semibold hover:bg-muted/80">
-                      <Upload className="size-3.5" /> Anexar arquivo
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon"
-                        className="hidden"
-                        onChange={(e) => handleFileInput(kind, e.target.files?.[0])}
-                      />
-                    </label>
+                    <span className="rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
+                      Cadastrar
+                    </span>
                   </div>
-                ))}
+                  <div className="relative overflow-hidden bg-ink p-4 text-white">
+                    <img
+                      src={`/api/brand/hero?v=${encodeURIComponent(brandVersion)}`}
+                      alt="Hero preview"
+                      onError={(e) => {
+                        e.currentTarget.src = "/images/hero-ponto-coleta.jpg";
+                      }}
+                      className="absolute inset-0 h-full w-full object-cover opacity-50"
+                    />
+                    <div className="relative space-y-1.5">
+                      <div className="text-[9px] font-bold uppercase tracking-wider text-brand">
+                        Atendimento Online
+                      </div>
+                      <div className="line-clamp-2 text-sm font-extrabold leading-tight">
+                        {siteTitle || "Ponto de Coleta — Atendimento Online e Suporte"}
+                      </div>
+                      <div className="line-clamp-2 text-[10px] text-white/85">
+                        {siteDescription ||
+                          "Central de atendimento online, suporte dedicado e cadastro rápido."}
+                      </div>
+                      <span className="mt-1 inline-block rounded-md bg-primary px-2.5 py-1 text-[10px] font-bold text-primary-foreground">
+                        Quero ser um Ponto Parceiro
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 bg-muted/30 p-2.5">
+                    <img
+                      src={`/api/brand/operacao?v=${encodeURIComponent(brandVersion)}`}
+                      alt="Operação preview"
+                      onError={(e) => {
+                        e.currentTarget.src = "/images/operacao-pacotes.jpg";
+                      }}
+                      className="h-12 w-full rounded-lg object-cover"
+                    />
+                    <img
+                      src={`/api/brand/fachada?v=${encodeURIComponent(brandVersion)}`}
+                      alt="Fachada preview"
+                      onError={(e) => {
+                        e.currentTarget.src = "/images/fachada-parceiro.jpg";
+                      }}
+                      className="h-12 w-full rounded-lg object-cover"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className={`${CARD_3D} space-y-4 p-5`}>
+                <h2 className="text-sm font-extrabold">
+                  Imagens do Site (Anexar, Arrastar ou Colar)
+                </h2>
+                <div className="space-y-3 text-xs">
+                  {(["logo", "favicon", "hero", "operacao", "fachada"] as const).map((kind) => (
+                    <div
+                      key={kind}
+                      tabIndex={0}
+                      onPaste={(e) => handlePasteAsset(kind, e)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleFileInput(kind, e.dataTransfer.files?.[0]);
+                      }}
+                      className="rounded-xl border border-dashed border-border p-3 outline-none transition focus:border-primary"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold">{ASSET_META[kind].label}</span>
+                        <img
+                          src={`/api/brand/${kind}?v=${encodeURIComponent(brandVersion)}`}
+                          alt={kind}
+                          onError={(e) => {
+                            e.currentTarget.src = ASSET_META[kind].fallback;
+                          }}
+                          className={`bg-white p-0.5 object-cover ${
+                            kind === "favicon"
+                              ? "h-8 w-8 rounded-full"
+                              : kind === "logo"
+                                ? "h-8 w-8 rounded object-contain"
+                                : "h-10 w-16 rounded"
+                          }`}
+                        />
+                      </div>
+                      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                        <ClipboardPaste className="mr-1 inline size-3.5 align-text-bottom text-primary" />
+                        Clique aqui e pressione{" "}
+                        <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                          Ctrl+V
+                        </kbd>{" "}
+                        para colar, ou arraste / anexe:
+                      </p>
+                      <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 font-semibold hover:bg-muted/80">
+                        <Upload className="size-3.5" /> Anexar arquivo
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon"
+                          className="hidden"
+                          onChange={(e) => handleFileInput(kind, e.target.files?.[0])}
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

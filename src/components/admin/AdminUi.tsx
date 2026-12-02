@@ -165,28 +165,40 @@ export function ToastStack({
 }) {
   if (toasts.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0">
+    <div className="pointer-events-none fixed bottom-5 right-5 z-50 flex w-[calc(100vw-2.5rem)] max-w-sm flex-col gap-2.5">
       {toasts.map((t) => {
         const tone = t.tone ?? "success";
         return (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card/95 px-4 py-3 text-xs font-semibold text-card-foreground shadow-[0_16px_40px_-10px_rgba(0,0,0,0.3)] backdrop-blur-md"
+            className="pointer-events-auto flex w-full items-start justify-between gap-3 rounded-2xl border border-border/80 bg-card/95 p-3.5 text-xs font-semibold text-card-foreground shadow-[0_18px_42px_-12px_rgba(0,0,0,0.4)] backdrop-blur-md"
           >
-            <div className="flex items-center gap-2.5">
-              {tone === "error" ? (
-                <AlertTriangle className="size-4 shrink-0 text-rose-500" />
-              ) : tone === "info" ? (
-                <Info className="size-4 shrink-0 text-primary" />
-              ) : (
-                <CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
-              )}
-              <span>{t.message}</span>
+            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+              <span
+                className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg ${
+                  tone === "error"
+                    ? "bg-rose-500/15 text-rose-500"
+                    : tone === "info"
+                      ? "bg-primary/15 text-primary"
+                      : "bg-emerald-500/15 text-emerald-500"
+                }`}
+              >
+                {tone === "error" ? (
+                  <AlertTriangle className="size-3.5" />
+                ) : tone === "info" ? (
+                  <Info className="size-3.5" />
+                ) : (
+                  <CheckCircle2 className="size-3.5" />
+                )}
+              </span>
+              <span className="min-w-0 flex-1 leading-relaxed [overflow-wrap:anywhere]">
+                {t.message}
+              </span>
             </div>
             <button
               type="button"
               onClick={() => onDismiss(t.id)}
-              className="rounded-md p-1 text-muted-foreground hover:bg-muted"
+              className="shrink-0 rounded-lg p-1 text-muted-foreground transition hover:bg-muted"
             >
               <X className="size-3.5" />
             </button>
