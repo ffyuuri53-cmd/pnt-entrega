@@ -10,6 +10,7 @@ import {
   type CadastroRecord,
   type CadastroStatus,
   type SecurityEvent,
+  type VisitaRecord,
 } from "./store.server";
 import { mascaraCEP, mascaraCNPJ, mascaraCPF, mascaraTelefone, soDigitos } from "@/lib/validacoes";
 import {
@@ -230,7 +231,10 @@ export function buildDashboardHome(): {
         { text: "⚙️ Etapa 3 & WhatsApp", callback_data: "dash:config" },
         { text: "🎨 Aparência, IA & Print", callback_data: "dash:brand" },
       ],
-      [{ text: "🔄 Atualizar Painel", callback_data: "dash:home" }],
+      [
+        { text: "🆔 ID do Chat/Grupo", callback_data: "dash:chatid" },
+        { text: "🔄 Atualizar Painel", callback_data: "dash:home" },
+      ],
     ],
   };
 
@@ -532,8 +536,10 @@ export function buildTrafficView(): {
   const s = getDailySummary();
 
   const lines = [
-    `🚪 <b>ENTRADAS & SAÍDAS DO SITE</b>`,
-    `Hoje: <b>${s.entradas}</b> entradas · <b>${s.saidas}</b> saídas · <b>${s.ativosAgora}</b> ativos`,
+    `🚪 <b>PIXEL: ENTRADAS, SAÍDAS & CLIQUES</b>`,
+    `• Entradas hoje: <b>${s.entradas}</b> · Saídas: <b>${s.saidas}</b> · Ativos: <b>${s.ativosAgora}</b>`,
+    `• Cliques hoje: <b>${s.cliquesHoje}</b> · Conv. por clique: <b>${s.taxaCliqueConversao}%</b>`,
+    `• Funil cliques: Hero (<b>${s.cliquesPorEvento.cta_hero}</b>) · Header (<b>${s.cliquesPorEvento.cta_header}</b>) · Envios (<b>${s.cliquesPorEvento.cadastro_enviado}</b>)`,
     ``,
     ...(visitas.length === 0
       ? [`<i>Nenhuma visita registrada ainda.</i>`]
@@ -631,6 +637,60 @@ export async function notifyDailySummary(dateStr?: string): Promise<boolean> {
     text: view.text,
     parse_mode: "HTML",
     reply_markup: view.reply_markup,
+  });
+}
+
+export async function notifyPixelEntry(v: VisitaRecord): Promise<boolean> {
+  const chatId = getAdminChatId();
+  if (!chatId || !getBotToken()) return false;
+
+  const text = [
+    `🟢 <b>PIXEL · NOVA ENTRADA NO SITE</b>`,
+    `• Rota: <code>${escapeHtml(v.rota)}</code>`,
+    `• Dispositivo: <b>${escapeHtml(v.device)}</b>`,
+    `• Origem: ${escapeHtml(v.referrer)}`,
+    `• Horário: ${formatHoraBR(v.entradaEm)}`,
+  ].join("\n");
+
+  return callTelegramApi("sendMessage", {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "🚪 Entradas & Saídas", callback_data: "dash:traffic" },
+          { text: "📊 Resumo", callback_data: "dash:summary" },
+        ],
+      ],
+    },
+  });
+}
+
+export async function notifyPixelExit(v: VisitaRecord): Promise<boolean> {
+  const chatId = getAdminChatId();
+  if (!chatId || !getBotToken()) return false;
+
+  const statusConv = v.converteu ? "✅ Converteu (cadastrou)" : "⚪ Saiu sem concluir";
+  const text = [
+    `🔴 <b>PIXEL · SAÍDA REGISTRADA</b>`,
+    `• Rota: <code>${escapeHtml(v.rota)}</code> · ${escapeHtml(v.device)}`,
+    `• Permanência: <b>${v.duracaoSegundos}s</b>`,
+    `• Resultado: ${statusConv}`,
+  ].join("\n");
+
+  return callTelegramApi("sendMessage", {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: "🚪 Entradas & Saídas", callback_data: "dash:traffic" },
+          { text: "📋 Ver Leads", callback_data: "dash:cads:all:1" },
+        ],
+      ],
+    },
   });
 }
 
@@ -988,6 +1048,15 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{ ha
     } else if (data === "dash:traffic") {
       view = buildTrafficView();
       toast = "Entradas e saídas atualizadas";
+    } else if (data === "dash:chatid") {
+      const chatInfo = cq.message?.chat ?? { id: chatId, type: "private" };
+      view = {
+        text: buildChatIdInfoView(chatInfo, undefined, cq.from),
+        reply_markup: {
+          inline_keyboard: [[{ text: "⬅️ Menu Principal", callback_data: "dash:home" }]],
+        },
+      };
+      toast = "ID do Chat/Grupo";
     } else if (data === "dash:security") {
       view = buildSecurityView();
       toast = "Logs de blindagem atualizados";

@@ -5,15 +5,19 @@ import {
   buildWhatsAppRedirectUrl,
   createCadastro,
   getSystemConfig,
+  recordClickEvent,
   recordEntry,
   recordExit,
   recordSecurityEvent,
+  type ClickEventType,
 } from "./store.server";
 import { readBrandAsset } from "./brand.server";
 import { handleAdminApiRequest } from "./admin-api.server";
 import {
   handleTelegramUpdate,
   notifyNewCadastro,
+  notifyPixelEntry,
+  notifyPixelExit,
   notifySecurityAlert,
   type TelegramUpdate,
 } from "./telegram.server";
@@ -175,13 +179,14 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
     }>(request, 8 * 1024);
     if (!body?.sessionId) return json({ ok: false }, 400);
 
-    recordEntry({
+    const visita = recordEntry({
       sessionId: String(body.sessionId).slice(0, 64),
       rota: String(body.rota ?? "/"),
       device: String(body.device ?? "desktop"),
       referrer: String(body.referrer ?? "direto"),
       ipHash,
     });
+    void notifyPixelEntry(visita);
     return json({ ok: true });
   }
 
@@ -193,12 +198,43 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
     }>(request, 4 * 1024);
     if (!body?.sessionId) return json({ ok: false }, 400);
 
-    recordExit({
+    const visita = recordExit({
       sessionId: String(body.sessionId).slice(0, 64),
       ...(typeof body.duracaoSegundos === "number"
         ? { duracaoSegundos: Math.max(0, Math.round(body.duracaoSegundos)) }
         : {}),
       ...(typeof body.converteu === "boolean" ? { converteu: body.converteu } : {}),
+    });
+    if (visita && typeof body.duracaoSegundos === "number") {
+      void notifyPixelExit(visita);
+    }
+    return json({ ok: true });
+  }
+
+  if (path === "/api/telemetry/click" && method === "POST") {
+    const body = await readJsonBody<{
+      evento?: string;
+      sessionId?: string;
+      rota?: string;
+      device?: string;
+    }>(request, 4 * 1024);
+    const validEvents: ClickEventType[] = [
+      "cta_header",
+      "cta_hero",
+      "etapa_1_avancar",
+      "etapa_2_avancar",
+      "cadastro_enviado",
+      "whatsapp_click",
+      "suporte_click",
+    ];
+    if (!body?.evento || !validEvents.includes(body.evento as ClickEventType)) {
+      return json({ ok: false }, 400);
+    }
+    recordClickEvent({
+      evento: body.evento as ClickEventType,
+      sessionId: String(body.sessionId ?? "anon"),
+      rota: String(body.rota ?? "/"),
+      device: String(body.device ?? "desktop"),
     });
     return json({ ok: true });
   }

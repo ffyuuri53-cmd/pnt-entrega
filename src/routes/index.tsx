@@ -16,7 +16,7 @@ import {
   Clock,
 } from "lucide-react";
 import { CadastroEtapas } from "@/components/CadastroEtapas";
-import { useAntiInspectShield, useSiteTelemetry } from "@/lib/client-shield";
+import { trackPixelClick, useAntiInspectShield, useSiteTelemetry } from "@/lib/client-shield";
 import { applyBrandTheme } from "@/lib/themes";
 
 export const Route = createFileRoute("/")({
@@ -119,6 +119,7 @@ function Index() {
             <BrandLogo hasCustomLogo={brand.hasCustomLogo} version={brand.atualizadoEm} />
             <a
               href="#cadastro"
+              onClick={() => trackPixelClick("cta_header")}
               className="rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-brand-foreground shadow-sm"
             >
               Cadastrar
@@ -135,6 +136,7 @@ function Index() {
             <p className="mt-2.5 text-sm leading-relaxed opacity-85">{brand.siteDescription}</p>
             <a
               href="#cadastro"
+              onClick={() => trackPixelClick("cta_hero")}
               className="mt-5 block w-full rounded-2xl bg-brand py-3.5 text-center text-sm font-extrabold text-brand-foreground shadow-lg shadow-brand/20 transition active:scale-[0.98]"
             >
               Quero ser um Ponto Parceiro

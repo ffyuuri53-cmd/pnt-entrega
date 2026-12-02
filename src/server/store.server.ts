@@ -55,6 +55,24 @@ export interface VisitaRecord {
   converteu: boolean;
 }
 
+export type ClickEventType =
+  | "cta_header"
+  | "cta_hero"
+  | "etapa_1_avancar"
+  | "etapa_2_avancar"
+  | "cadastro_enviado"
+  | "whatsapp_click"
+  | "suporte_click";
+
+export interface ClickEvent {
+  id: string;
+  evento: ClickEventType;
+  sessionId: string;
+  rota: string;
+  device: string;
+  em: string;
+}
+
 export interface SecurityEvent {
   id: string;
   tipo:
@@ -95,6 +113,7 @@ export interface AccessKeyRecord {
 interface DatabaseState {
   cadastros: CadastroRecord[];
   visitas: VisitaRecord[];
+  clicks: ClickEvent[];
   segurancaLogs: SecurityEvent[];
   resumosEnviados: string[];
   accessKeys: AccessKeyRecord[];
@@ -122,6 +141,7 @@ function emptyState(): DatabaseState {
   return {
     cadastros: [],
     visitas: [],
+    clicks: [],
     segurancaLogs: [],
     resumosEnviados: [],
     accessKeys: [],
@@ -140,6 +160,7 @@ function loadState(): DatabaseState {
       cachedState = {
         cadastros: Array.isArray(parsed.cadastros) ? parsed.cadastros : [],
         visitas: Array.isArray(parsed.visitas) ? parsed.visitas : [],
+        clicks: Array.isArray(parsed.clicks) ? parsed.clicks : [],
         segurancaLogs: Array.isArray(parsed.segurancaLogs) ? parsed.segurancaLogs : [],
         resumosEnviados: Array.isArray(parsed.resumosEnviados) ? parsed.resumosEnviados : [],
         accessKeys: Array.isArray(parsed.accessKeys) ? parsed.accessKeys : [],
@@ -413,6 +434,29 @@ export function listRecentVisitas(limit = 20): VisitaRecord[] {
   return state.visitas.slice(0, limit);
 }
 
+export function recordClickEvent(params: {
+  evento: ClickEventType;
+  sessionId: string;
+  rota: string;
+  device: string;
+}): ClickEvent {
+  const state = loadState();
+  const entry: ClickEvent = {
+    id: crypto.randomUUID(),
+    evento: params.evento,
+    sessionId: params.sessionId.slice(0, 64),
+    rota: params.rota.slice(0, 100),
+    device: params.device.slice(0, 30),
+    em: new Date().toISOString(),
+  };
+  state.clicks.unshift(entry);
+  if (state.clicks.length > 5000) {
+    state.clicks = state.clicks.slice(0, 5000);
+  }
+  saveState(state);
+  return entry;
+}
+
 export interface DailySummary {
   data: string;
   entradas: number;
@@ -421,6 +465,10 @@ export interface DailySummary {
   tempoMedioSegundos: number;
   cadastrosHoje: number;
   taxaConversao: number;
+  cliquesHoje: number;
+  totalCliques: number;
+  taxaCliqueConversao: number;
+  cliquesPorEvento: Record<ClickEventType, number>;
   porStatus: Record<CadastroStatus, number>;
   totalGeralCadastros: number;
   topUFs: Array<{ uf: string; total: number }>;
@@ -463,6 +511,27 @@ export function getDailySummary(dateStr?: string): DailySummary {
     .sort((a, b) => b.total - a.total)
     .slice(0, 5);
 
+  const clicksDia = state.clicks.filter((c) => c.em.startsWith(targetDate));
+  const cliquesPorEvento: Record<ClickEventType, number> = {
+    cta_header: 0,
+    cta_hero: 0,
+    etapa_1_avancar: 0,
+    etapa_2_avancar: 0,
+    cadastro_enviado: 0,
+    whatsapp_click: 0,
+    suporte_click: 0,
+  };
+  for (const ck of state.clicks) {
+    if (ck.evento in cliquesPorEvento) {
+      cliquesPorEvento[ck.evento] += 1;
+    }
+  }
+  const cliquesCtaDia = clicksDia.filter(
+    (c) => c.evento === "cta_hero" || c.evento === "cta_header",
+  ).length;
+  const taxaCliqueConversao =
+    cliquesCtaDia > 0 ? Number(((cadastrosHoje / cliquesCtaDia) * 100).toFixed(1)) : taxaConversao;
+
   return {
     data: targetDate,
     entradas,
@@ -471,6 +540,10 @@ export function getDailySummary(dateStr?: string): DailySummary {
     tempoMedioSegundos,
     cadastrosHoje,
     taxaConversao,
+    cliquesHoje: clicksDia.length,
+    totalCliques: state.clicks.length,
+    taxaCliqueConversao,
+    cliquesPorEvento,
     porStatus,
     totalGeralCadastros: state.cadastros.length,
     topUFs,

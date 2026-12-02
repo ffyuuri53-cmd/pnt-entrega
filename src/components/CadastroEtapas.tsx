@@ -27,7 +27,7 @@ import {
   telefoneValido,
   UFS,
 } from "@/lib/validacoes";
-import { markTelemetryConverted } from "@/lib/client-shield";
+import { markTelemetryConverted, trackPixelClick } from "@/lib/client-shield";
 
 type Dados = Record<string, string | boolean>;
 const DRAFT_KEY = "pp_cadastro_draft_v1";
@@ -223,6 +223,7 @@ export function CadastroEtapas() {
 
   const avancar = () => {
     if (validar(etapa)) {
+      trackPixelClick(etapa === 0 ? "etapa_1_avancar" : "etapa_2_avancar");
       setEtapa((e) => Math.min(2, e + 1));
     }
   };
@@ -258,6 +259,7 @@ export function CadastroEtapas() {
         window.sessionStorage.removeItem(DRAFT_KEY);
       }
       markTelemetryConverted();
+      trackPixelClick("cadastro_enviado");
       if (body.etapa3Modo) setEtapa3Modo(body.etapa3Modo);
       setWhatsappUrl(body.whatsappUrl ?? null);
       setProtocolo(body.protocolo ?? "PP-REGISTRADO");

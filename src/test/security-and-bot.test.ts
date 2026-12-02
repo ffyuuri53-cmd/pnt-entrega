@@ -335,4 +335,28 @@ describe("Blindagem, Entradas/Saídas, API e Bot Telegram", () => {
     });
     expect(entRes.handled).toBe(true);
   });
+
+  it("registra pixel de cliques e calcula taxa de conversao por clique", async () => {
+    const clickRes = await handleApiRequest(
+      new Request("http://localhost:3000/api/telemetry/click", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          host: "localhost:3000",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({
+          evento: "cta_hero",
+          sessionId: "sess-click-1",
+          rota: "/",
+          device: "mobile",
+        }),
+      }),
+      "hash-click-1",
+    );
+    expect(clickRes?.status).toBe(200);
+    const sum = getDailySummary();
+    expect(sum.cliquesHoje).toBeGreaterThanOrEqual(1);
+    expect(sum.cliquesPorEvento.cta_hero).toBeGreaterThanOrEqual(1);
+  });
 });

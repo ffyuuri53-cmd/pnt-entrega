@@ -29,6 +29,38 @@ export function markTelemetryConverted(): void {
   }).catch(() => {});
 }
 
+export function trackPixelClick(
+  evento:
+    | "cta_header"
+    | "cta_hero"
+    | "etapa_1_avancar"
+    | "etapa_2_avancar"
+    | "cadastro_enviado"
+    | "whatsapp_click"
+    | "suporte_click",
+  rota = "/",
+): void {
+  if (typeof window === "undefined") return;
+  const sessionId = getOrCreateSessionId();
+  const isMobile = /Mobi|Android|iPhone/i.test(navigator.userAgent);
+  const payload = JSON.stringify({
+    evento,
+    sessionId,
+    rota,
+    device: isMobile ? "mobile" : "desktop",
+  });
+  if (navigator.sendBeacon) {
+    navigator.sendBeacon("/api/telemetry/click", new Blob([payload], { type: "application/json" }));
+  } else {
+    fetch("/api/telemetry/click", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: payload,
+      keepalive: true,
+    }).catch(() => {});
+  }
+}
+
 export function useSiteTelemetry(rota: string): void {
   useEffect(() => {
     if (typeof window === "undefined") return;

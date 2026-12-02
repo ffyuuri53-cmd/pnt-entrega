@@ -46,6 +46,10 @@ interface OverviewResponse {
     tempoMedioSegundos: number;
     cadastrosHoje: number;
     taxaConversao: number;
+    cliquesHoje?: number;
+    totalCliques?: number;
+    taxaCliqueConversao?: number;
+    cliquesPorEvento?: Record<string, number>;
     porStatus: Record<CadastroStatus, number>;
     totalGeralCadastros: number;
     topUFs: Array<{ uf: string; total: number }>;
@@ -454,9 +458,9 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   icon: Activity,
                 },
                 {
-                  label: "Conversão",
-                  value: `${overview.summary.taxaConversao}%`,
-                  sub: `Tempo médio: ${overview.summary.tempoMedioSegundos}s`,
+                  label: "Cliques / Conversão",
+                  value: `${overview.summary.cliquesHoje ?? 0} (${overview.summary.taxaCliqueConversao ?? overview.summary.taxaConversao}%)`,
+                  sub: `Total cliques: ${overview.summary.totalCliques ?? 0} · Tempo médio: ${overview.summary.tempoMedioSegundos}s`,
                   icon: Users,
                 },
                 {
@@ -475,6 +479,44 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   <div className="mt-1 text-[11px] text-muted-foreground">{sub}</div>
                 </div>
               ))}
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold">Pixel de Cliques & Funil de Conversão</h2>
+                <span className="rounded-full bg-brand/20 px-2.5 py-0.5 text-[11px] font-extrabold">
+                  Conv. por clique:{" "}
+                  {overview.summary.taxaCliqueConversao ?? overview.summary.taxaConversao}%
+                </span>
+              </div>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-5">
+                {[
+                  { k: "cta_hero", label: "CTA Hero" },
+                  { k: "cta_header", label: "CTA Topo" },
+                  { k: "etapa_1_avancar", label: "Etapa 1 → 2" },
+                  { k: "etapa_2_avancar", label: "Etapa 2 → 3" },
+                  { k: "cadastro_enviado", label: "Concluído" },
+                ].map(({ k, label }) => {
+                  const val = overview.summary.cliquesPorEvento?.[k] ?? 0;
+                  const max = Math.max(
+                    1,
+                    ...Object.values(overview.summary.cliquesPorEvento ?? { a: 1 }),
+                  );
+                  const pct = Math.round((val / max) * 100);
+                  return (
+                    <div key={k} className="rounded-xl bg-muted/40 p-3">
+                      <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
+                      <div className="mt-1 text-lg font-extrabold">{val}</div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-brand transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
