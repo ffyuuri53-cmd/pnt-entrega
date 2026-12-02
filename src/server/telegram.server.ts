@@ -31,21 +31,34 @@ const pendingAiCopyByChat = new Map<string, { title: string; description: string
 type InlineButton = { text: string; callback_data: string };
 type InlineKeyboard = InlineButton[][];
 
+export interface TelegramChatInfo {
+  id: number | string;
+  type?: string;
+  title?: string;
+  username?: string;
+}
+
 export interface TelegramUpdate {
   update_id?: number;
   message?: {
     message_id: number;
-    chat: { id: number | string };
+    chat: TelegramChatInfo;
     from?: { id: number; username?: string; first_name?: string };
+    forward_from_chat?: TelegramChatInfo;
     text?: string;
     caption?: string;
     photo?: Array<{ file_id: string; file_size?: number }>;
     document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number };
   };
+  channel_post?: {
+    message_id: number;
+    chat: TelegramChatInfo;
+    text?: string;
+  };
   callback_query?: {
     id: string;
     from: { id: number; username?: string; first_name?: string };
-    message?: { message_id: number; chat: { id: number | string } };
+    message?: { message_id: number; chat: TelegramChatInfo };
     data?: string;
   };
 }
@@ -621,12 +634,76 @@ export async function notifyDailySummary(dateStr?: string): Promise<boolean> {
   });
 }
 
+export function buildChatIdInfoView(
+  chat: TelegramChatInfo,
+  forwardedFrom?: TelegramChatInfo,
+  fromUser?: { id: number; username?: string; first_name?: string },
+): string {
+  const lines = [
+    `🆔 <b>IDENTIFICAÇÃO DE CHAT / CANAL / GRUPO</b>`,
+    ``,
+    `• <b>Chat Atual ID:</b> <code>${escapeHtml(String(chat.id))}</code>`,
+    `• <b>Tipo:</b> ${escapeHtml(chat.type ?? "desconhecido")}`,
+  ];
+  if (chat.title) lines.push(`• <b>Título:</b> ${escapeHtml(chat.title)}`);
+  if (chat.username) lines.push(`• <b>Username:</b> @${escapeHtml(chat.username)}`);
+  if (fromUser) {
+    lines.push(
+      `• <b>Seu User ID:</b> <code>${fromUser.id}</code>${fromUser.username ? ` (@${escapeHtml(fromUser.username)})` : ""}`,
+    );
+  }
+  if (forwardedFrom) {
+    lines.push(
+      ``,
+      `📣 <b>Canal/Grupo Encaminhado</b>`,
+      `• <b>ID:</b> <code>${escapeHtml(String(forwardedFrom.id))}</code>`,
+      `• <b>Tipo:</b> ${escapeHtml(forwardedFrom.type ?? "channel")}`,
+    );
+    if (forwardedFrom.title) lines.push(`• <b>Título:</b> ${escapeHtml(forwardedFrom.title)}`);
+    if (forwardedFrom.username) {
+      lines.push(`• <b>Username:</b> @${escapeHtml(forwardedFrom.username)}`);
+    }
+  }
+  lines.push(
+    ``,
+    `⚙️ <i>Para usar este chat como destino de leads, configure</i> <code>TELEGRAM_CHAT_ID=${escapeHtml(String(forwardedFrom?.id ?? chat.id))}</code>`,
+  );
+  return lines.join("\n");
+}
+
 export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{ handled: boolean }> {
   const allowedChatId = getAdminChatId();
+
+  if (update.channel_post?.text) {
+    const post = update.channel_post;
+    const postText = post.text ?? "";
+    const cmd = postText.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+    if (cmd === "/id" || cmd === "/chatid" || cmd === "/canal") {
+      await callTelegramApi("sendMessage", {
+        chat_id: String(post.chat.id),
+        text: buildChatIdInfoView(post.chat),
+        parse_mode: "HTML",
+      });
+      return { handled: true };
+    }
+  }
 
   if (update.message) {
     const msg = update.message;
     const chatId = String(msg.chat.id);
+    const rawCmd = (msg.text ?? msg.caption ?? "").trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+    const isIdCommand =
+      rawCmd === "/id" || rawCmd === "/chatid" || rawCmd === "/canal" || rawCmd.startsWith("/id@");
+
+    if (isIdCommand) {
+      await callTelegramApi("sendMessage", {
+        chat_id: chatId,
+        text: buildChatIdInfoView(msg.chat, msg.forward_from_chat, msg.from),
+        parse_mode: "HTML",
+      });
+      return { handled: true };
+    }
+
     if (allowedChatId && chatId !== allowedChatId) {
       return { handled: false };
     }
@@ -797,6 +874,76 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{ ha
         text: list.text,
         parse_mode: "HTML",
         reply_markup: list.reply_markup,
+      });
+      return { handled: true };
+    }
+    if (cmd === "/entradas" || cmd === "/visitas" || cmd === "/saidas") {
+      const traffic = buildTrafficView();
+      await callTelegramApi("sendMessage", {
+        chat_id: chatId,
+        text: traffic.text,
+        parse_mode: "HTML",
+        reply_markup: traffic.reply_markup,
+      });
+      return { handled: true };
+    }
+    if (cmd === "/lead" || cmd === "/ficha") {
+      const query = rawText.slice(cmd.length).trim();
+      if (!query) {
+        await callTelegramApi("sendMessage", {
+          chat_id: chatId,
+          text: "⚠️ Use: <code>/lead PP-2026...</code> ou <code>/lead Nome ou Loja</code>",
+          parse_mode: "HTML",
+        });
+        return { handled: true };
+      }
+      const exact = getCadastroById(query);
+      if (exact) {
+        const detail = buildCadastroDetailView(exact);
+        await callTelegramApi("sendMessage", {
+          chat_id: chatId,
+          text: detail.text,
+          parse_mode: "HTML",
+          reply_markup: detail.reply_markup,
+        });
+        return { handled: true };
+      }
+      const found = listCadastros({ search: query, limit: 5 });
+      if (found.items.length === 0) {
+        await callTelegramApi("sendMessage", {
+          chat_id: chatId,
+          text: `🔍 Nenhum lead encontrado para <b>${escapeHtml(query)}</b>.`,
+          parse_mode: "HTML",
+        });
+        return { handled: true };
+      }
+      if (found.items.length === 1) {
+        const detail = buildCadastroDetailView(found.items[0]!);
+        await callTelegramApi("sendMessage", {
+          chat_id: chatId,
+          text: detail.text,
+          parse_mode: "HTML",
+          reply_markup: detail.reply_markup,
+        });
+        return { handled: true };
+      }
+      const lines = [
+        `🔍 <b>Leads encontrados para "${escapeHtml(query)}" (${found.total}):</b>`,
+        ``,
+        ...found.items.map(
+          (c) =>
+            `• <b>${escapeHtml(c.protocolo)}</b> — ${escapeHtml(c.lead_nome)} (${escapeHtml(c.loja_nome)}) · ${STATUS_BADGE[c.status]}`,
+        ),
+      ];
+      await callTelegramApi("sendMessage", {
+        chat_id: chatId,
+        text: lines.join("\n"),
+        parse_mode: "HTML",
+        reply_markup: {
+          inline_keyboard: found.items.map((c) => [
+            { text: `📄 Abrir ${c.protocolo}`, callback_data: `cad:view:${c.id}` },
+          ]),
+        },
       });
       return { handled: true };
     }

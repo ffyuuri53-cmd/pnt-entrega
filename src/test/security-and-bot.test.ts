@@ -20,9 +20,11 @@ import {
   buildBrandView,
   buildCadastroDetailView,
   buildCadastrosListView,
+  buildChatIdInfoView,
   buildDailySummaryView,
   buildDashboardHome,
   buildEtapa3ConfigView,
+  handleTelegramUpdate,
 } from "@/server/telegram.server";
 import { generateAiTitleAndDescription, saveBrandAsset } from "@/server/brand.server";
 import { cadastroCompletoSchema } from "@/lib/validacoes";
@@ -293,5 +295,44 @@ describe("Blindagem, Entradas/Saídas, API e Bot Telegram", () => {
     expect(keyJson.ok).toBe(true);
     expect(keyJson.plainKey.startsWith("pc_")).toBe(true);
     expect(verifyAdminKey(keyJson.plainKey)).toBe(true);
+  });
+
+  it("identifica ID de canal/grupo e responde comandos /id, /lead e /entradas no bot", async () => {
+    const info = buildChatIdInfoView(
+      { id: -10099887766, type: "supergroup", title: "Grupo Leads" },
+      { id: -10011223344, type: "channel", title: "Canal Oficial", username: "canalleads" },
+    );
+    expect(info).toContain("-10099887766");
+    expect(info).toContain("-10011223344");
+    expect(info).toContain("@canalleads");
+
+    const chRes = await handleTelegramUpdate({
+      channel_post: {
+        message_id: 10,
+        chat: { id: -100555444, type: "channel", title: "Canal Teste" },
+        text: "/id",
+      },
+    });
+    expect(chRes.handled).toBe(true);
+
+    const created = createCadastro(VALID_CADASTRO, "hash-bot-lead");
+    process.env["TELEGRAM_CHAT_ID"] = "999111";
+    const leadRes = await handleTelegramUpdate({
+      message: {
+        message_id: 11,
+        chat: { id: 999111, type: "private" },
+        text: `/lead ${created.protocolo}`,
+      },
+    });
+    expect(leadRes.handled).toBe(true);
+
+    const entRes = await handleTelegramUpdate({
+      message: {
+        message_id: 12,
+        chat: { id: 999111, type: "private" },
+        text: "/entradas",
+      },
+    });
+    expect(entRes.handled).toBe(true);
   });
 });

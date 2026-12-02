@@ -70,9 +70,11 @@ interface OverviewResponse {
     id: string;
     rota: string;
     device: string;
+    referrer: string;
     duracaoSegundos: number;
     converteu: boolean;
     entradaEm: string;
+    saidaEm: string | null;
   }>;
   config: {
     siteTitle: string;
@@ -536,21 +538,31 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               </div>
 
               <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-                <h2 className="text-sm font-extrabold">Visitas Recentes</h2>
+                <h2 className="text-sm font-extrabold">Pontos de Entrada & Saída de Leads</h2>
                 <div className="mt-3 space-y-2">
                   {overview.visitas.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      Nenhuma visita registrada ainda.
+                      Nenhuma entrada registrada ainda.
                     </p>
                   ) : (
-                    overview.visitas.slice(0, 6).map((v) => (
+                    overview.visitas.slice(0, 8).map((v) => (
                       <div
                         key={v.id}
-                        className="flex items-center justify-between rounded-xl bg-muted/40 px-3 py-2 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2 text-xs"
                       >
                         <div>
-                          <span className="font-bold">{v.rota}</span>{" "}
-                          <span className="text-muted-foreground">· {v.device}</span>
+                          <div>
+                            <span className="font-bold">{v.rota}</span>{" "}
+                            <span className="text-muted-foreground">
+                              · {v.device} · Origem: {v.referrer}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            Entrada: {new Date(v.entradaEm).toLocaleTimeString("pt-BR")} ·{" "}
+                            {v.saidaEm
+                              ? `Saída: ${new Date(v.saidaEm).toLocaleTimeString("pt-BR")}`
+                              : "Ativo agora"}
+                          </div>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="text-muted-foreground">{v.duracaoSegundos}s</span>
