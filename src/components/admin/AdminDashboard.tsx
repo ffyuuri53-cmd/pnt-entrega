@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { applyBrandTheme, BRAND_THEMES, type BrandThemeId } from "@/lib/themes";
+import { ConfirmModal, CustomSelect, ThemeToggle, ToastStack, type ToastItem } from "./AdminUi";
 import {
   Activity,
   CheckCircle2,
@@ -155,7 +156,16 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [nota, setNota] = useState("");
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [isDark, setIsDark] = useState(false);
+  const [confirmState, setConfirmState] = useState<{
+    open: boolean;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
 
   const [siteTitle, setSiteTitle] = useState("");
   const [siteDescription, setSiteDescription] = useState("");
@@ -164,9 +174,28 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [themeId, setThemeId] = useState<BrandThemeId>("ml-express");
   const [brandVersion, setBrandVersion] = useState("1");
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem("pp_panel_theme") === "dark";
+    setIsDark(saved);
+    document.documentElement.classList.toggle("dark", saved);
+  }, []);
+
+  const toggleTheme = () => {
+    setIsDark((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      window.localStorage.setItem("pp_panel_theme", next ? "dark" : "light");
+      return next;
+    });
+  };
+
+  const showToast = (message: string, tone: ToastItem["tone"] = "success") => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3600);
   };
 
   const copyText = (text: string, label: string) => {
@@ -344,13 +373,28 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   }
 
   async function handleRevokeKey(id: string) {
-    const res = await fetch(`/api/gerenciamento/keys/${encodeURIComponent(id)}`, {
-      method: "DELETE",
+    setConfirmState({
+      open: true,
+      title: "Revogar senha única?",
+      description:
+        "Esta senha deixará de funcionar imediatamente para novos logins no Painel de Gerenciamento.",
+      confirmLabel: "Revogar senha",
+      danger: true,
+      onConfirm: () => {
+        setConfirmState(null);
+        void (async () => {
+          const res = await fetch(`/api/gerenciamento/keys/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+          });
+          if (res.ok) {
+            showToast("Senha revogada com sucesso.", "info");
+            await loadKeys();
+          } else {
+            showToast("Não foi possível revogar a senha.", "error");
+          }
+        })();
+      },
     });
-    if (res.ok) {
-      showToast("Senha revogada.");
-      await loadKeys();
-    }
   }
 
   async function handleLogoutClick() {
@@ -360,9 +404,12 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
   const selected = cadastros.find((c) => c.id === selectedId) ?? cadastros[0] ?? null;
 
+  const CARD_3D =
+    "rounded-2xl border border-border/80 bg-card shadow-[0_10px_30px_-12px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-[0_14px_34px_-12px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.06)]";
+
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border bg-ink text-ink-foreground">
+    <div className="min-h-dvh bg-background text-foreground transition-colors">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-ink text-ink-foreground shadow-lg">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <img
@@ -373,7 +420,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   e.currentTarget.src = "/logo.png";
                 }
               }}
-              className="h-9 w-9 shrink-0 rounded-lg bg-white p-1 object-contain"
+              className="h-9 w-9 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm"
             />
             <div>
               <h1 className="text-sm font-extrabold leading-tight">
@@ -385,24 +432,25 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ThemeToggle isDark={isDark} onToggle={toggleTheme} />
             <button
               type="button"
               onClick={() => void refreshAll()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-ink-foreground/10 px-3 py-1.5 text-xs font-semibold hover:bg-ink-foreground/20"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
             >
               <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Sincronizar
             </button>
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-ink-foreground/10 px-3 py-1.5 text-xs font-semibold hover:bg-ink-foreground/20"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
             >
               <ExternalLink className="size-3.5" /> Site Público
             </Link>
             <button
               type="button"
               onClick={() => void handleLogoutClick()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-1.5 text-xs font-extrabold text-brand-foreground"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-1.5 text-xs font-extrabold text-brand-foreground shadow-md"
             >
               <LogOut className="size-3.5" /> Sair
             </button>
@@ -435,12 +483,6 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6">
-        {toast && (
-          <div className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="size-4 shrink-0" /> {toast}
-          </div>
-        )}
-
         {tab === "overview" && overview && (
           <div className="space-y-6">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -470,7 +512,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   icon: ShieldAlert,
                 },
               ].map(({ label, value, sub, icon: Icon }) => (
-                <div key={label} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                <div key={label} className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-muted-foreground">{label}</span>
                     <Icon className="size-4 text-primary" />
@@ -481,7 +523,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               ))}
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <div className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold">Pixel de Cliques & Funil de Conversão</h2>
                 <span className="rounded-full bg-brand/20 px-2.5 py-0.5 text-[11px] font-extrabold">
@@ -520,7 +562,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+              <div className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
                 <h2 className="text-sm font-extrabold">Top Estados (UFs)</h2>
                 <div className="mt-3 space-y-2">
                   {overview.summary.topUFs.length === 0 ? (
@@ -541,7 +583,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+              <div className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
                 <h2 className="text-sm font-extrabold">Interesse por Modalidade</h2>
                 <div className="mt-3 grid grid-cols-3 gap-2.5">
                   {[
@@ -561,7 +603,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+              <div className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
                 <h2 className="text-sm font-extrabold">Funil de Atendimento</h2>
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
                   {(Object.keys(STATUS_BADGE) as CadastroStatus[]).map((st) => (
@@ -579,7 +621,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+              <div className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
                 <h2 className="text-sm font-extrabold">Pontos de Entrada & Saída de Leads</h2>
                 <div className="mt-3 space-y-2">
                   {overview.visitas.length === 0 ? (
@@ -635,17 +677,18 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   className="w-full rounded-xl border border-input bg-card py-2 pl-9 pr-3 text-xs outline-none focus:border-primary"
                 />
               </div>
-              <select
+              <CustomSelect
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as CadastroStatus | "all")}
-                className="rounded-xl border border-input bg-card px-3 py-2 text-xs font-semibold outline-none"
-              >
-                <option value="all">Todos os status</option>
-                <option value="pendente">Pendente</option>
-                <option value="em_analise">Em Análise</option>
-                <option value="aprovado">Aprovado</option>
-                <option value="rejeitado">Rejeitado</option>
-              </select>
+                onChange={(v) => setStatusFilter(v)}
+                className="w-44"
+                options={[
+                  { value: "all", label: "Todos os status" },
+                  { value: "pendente", label: "Pendente" },
+                  { value: "em_analise", label: "Em Análise" },
+                  { value: "aprovado", label: "Aprovado" },
+                  { value: "rejeitado", label: "Rejeitado" },
+                ]}
+              />
             </div>
 
             <div className="grid gap-4 lg:grid-cols-12">
@@ -690,7 +733,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
               <div className="lg:col-span-7">
                 {selected ? (
-                  <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+                  <div className={`${CARD_3D} p-5`}>
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                       <div>
                         <span className="text-xs font-bold text-muted-foreground">
@@ -869,14 +912,14 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold">Modo Pós-Cadastro</label>
-                  <select
+                  <CustomSelect
                     value={etapa3Modo}
-                    onChange={(e) => setEtapa3Modo(e.target.value as "whatsapp" | "agente_contato")}
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs font-semibold outline-none"
-                  >
-                    <option value="agente_contato">Agente entra em contato</option>
-                    <option value="whatsapp">Redirecionar para WhatsApp</option>
-                  </select>
+                    onChange={(v) => setEtapa3Modo(v)}
+                    options={[
+                      { value: "agente_contato", label: "Agente entra em contato" },
+                      { value: "whatsapp", label: "Redirecionar para WhatsApp" },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold">WhatsApp de Suporte</label>
@@ -970,10 +1013,13 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                         }`}
                       />
                     </div>
-                    <p className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                      <ClipboardPaste className="size-3.5" /> Clique aqui e pressione{" "}
-                      <kbd className="rounded bg-muted px-1">Ctrl+V</kbd> para colar uma imagem, ou
-                      arraste/anexe:
+                    <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                      <ClipboardPaste className="mr-1 inline size-3.5 align-text-bottom text-primary" />
+                      Clique aqui e pressione{" "}
+                      <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                        Ctrl+V
+                      </kbd>{" "}
+                      para colar, ou arraste / anexe:
                     </p>
                     <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 font-semibold hover:bg-muted/80">
                       <Upload className="size-3.5" /> Anexar arquivo
@@ -1109,6 +1155,20 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
           </div>
         )}
       </main>
+
+      <ToastStack
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+      <ConfirmModal
+        open={Boolean(confirmState?.open)}
+        title={confirmState?.title ?? ""}
+        description={confirmState?.description ?? ""}
+        confirmLabel={confirmState?.confirmLabel ?? "Confirmar"}
+        danger={Boolean(confirmState?.danger)}
+        onConfirm={() => confirmState?.onConfirm()}
+        onCancel={() => setConfirmState(null)}
+      />
     </div>
   );
 }
