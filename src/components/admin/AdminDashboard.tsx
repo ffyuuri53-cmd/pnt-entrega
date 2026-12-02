@@ -135,6 +135,17 @@ interface AccessKeyItem {
   ativa: boolean;
 }
 
+interface BotDiagnostics {
+  tokenConfigured: boolean;
+  chatIdConfigured: boolean;
+  webhookSecretConfigured: boolean;
+  pollingEnabled: boolean;
+  botUsername: string | null;
+  webhookUrl: string;
+  pendingUpdateCount: number;
+  lastErrorMessage: string | null;
+}
+
 const STATUS_BADGE: Record<CadastroStatus, { label: string; cls: string }> = {
   pendente: { label: "Pendente", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
   em_analise: { label: "Em Análise", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" },
@@ -148,6 +159,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [cadastros, setCadastros] = useState<CadastroItem[]>([]);
   const [totalCadastros, setTotalCadastros] = useState(0);
   const [keys, setKeys] = useState<AccessKeyItem[]>([]);
+  const [botDiag, setBotDiag] = useState<BotDiagnostics | null>(null);
   const [newKeyLabel, setNewKeyLabel] = useState("");
   const [generatedPlainKey, setGeneratedPlainKey] = useState<string | null>(null);
 
@@ -254,14 +266,33 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     }
   }, []);
 
+  const loadBotDiag = useCallback(async () => {
+    const res = await fetch("/api/gerenciamento/telegram/status");
+    if (res.ok) {
+      const data = (await res.json()) as BotDiagnostics & { ok?: boolean };
+      if (data.ok) setBotDiag(data);
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
     setLoading(true);
     try {
-      await Promise.all([loadOverview(), loadCadastros(), loadKeys()]);
+      await Promise.all([loadOverview(), loadCadastros(), loadKeys(), loadBotDiag()]);
     } finally {
       setLoading(false);
     }
-  }, [loadCadastros, loadKeys, loadOverview]);
+  }, [loadBotDiag, loadCadastros, loadKeys, loadOverview]);
+
+  async function handleActivateWebhook() {
+    const res = await fetch("/api/gerenciamento/telegram/webhook", { method: "POST" });
+    const data = (await res.json()) as { ok?: boolean; webhookUrl?: string; error?: string };
+    if (res.ok && data.ok) {
+      showToast(`Webhook ativado em ${data.webhookUrl}`);
+      await loadBotDiag();
+    } else {
+      showToast(data.error ?? "Não foi possível ativar o webhook.", "error");
+    }
+  }
 
   useEffect(() => {
     void refreshAll();
@@ -1112,6 +1143,37 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                       )}
                     </div>
                   ))
+                )}
+              </div>
+
+              <div className="mt-5 border-t border-border pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-extrabold uppercase text-muted-foreground">
+                    Bot Telegram & Webhook
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => void handleActivateWebhook()}
+                    className="rounded-xl bg-primary px-3 py-1.5 text-[11px] font-extrabold text-primary-foreground shadow-sm hover:opacity-95"
+                  >
+                    Ativar Webhook aqui
+                  </button>
+                </div>
+                {botDiag && (
+                  <div className="mt-2.5 space-y-1 rounded-xl bg-muted/40 p-3 text-[11px]">
+                    <div>
+                      Bot: <strong>{botDiag.botUsername ? `@${botDiag.botUsername}` : "—"}</strong>{" "}
+                      · Token: {botDiag.tokenConfigured ? "✅" : "❌"} · Chat ID:{" "}
+                      {botDiag.chatIdConfigured ? "✅" : "❌"}
+                    </div>
+                    <div className="truncate text-muted-foreground">
+                      Webhook:{" "}
+                      {botDiag.webhookUrl || "Não configurado (use o botão acima na Vercel)"}
+                    </div>
+                    {botDiag.lastErrorMessage && (
+                      <div className="text-rose-500">Último erro: {botDiag.lastErrorMessage}</div>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

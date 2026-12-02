@@ -1285,3 +1285,108 @@ export function startTelegramPollingIfEnabled(): void {
 
   void poll();
 }
+
+export async function getTelegramBotDiagnostics(): Promise<{
+  tokenConfigured: boolean;
+  chatIdConfigured: boolean;
+  webhookSecretConfigured: boolean;
+  pollingEnabled: boolean;
+  botUsername: string | null;
+  webhookUrl: string;
+  pendingUpdateCount: number;
+  lastErrorMessage: string | null;
+}> {
+  const token = getBotToken();
+  const chatIdConfigured = Boolean(getAdminChatId());
+  const webhookSecretConfigured = Boolean(process.env["TELEGRAM_WEBHOOK_SECRET"]?.trim());
+  const pollingEnabled = process.env["TELEGRAM_POLLING"] === "true";
+
+  if (!token) {
+    return {
+      tokenConfigured: false,
+      chatIdConfigured,
+      webhookSecretConfigured,
+      pollingEnabled,
+      botUsername: null,
+      webhookUrl: "",
+      pendingUpdateCount: 0,
+      lastErrorMessage: "TELEGRAM_BOT_TOKEN não configurado no servidor.",
+    };
+  }
+
+  try {
+    const [meRes, whRes] = await Promise.all([
+      fetch(`https://api.telegram.org/bot${token}/getMe`),
+      fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`),
+    ]);
+    const meJson = (await meRes.json()) as { ok?: boolean; result?: { username?: string } };
+    const whJson = (await whRes.json()) as {
+      ok?: boolean;
+      result?: {
+        url?: string;
+        pending_update_count?: number;
+        last_error_message?: string;
+      };
+    };
+
+    return {
+      tokenConfigured: true,
+      chatIdConfigured,
+      webhookSecretConfigured,
+      pollingEnabled,
+      botUsername: meJson.result?.username ?? null,
+      webhookUrl: whJson.result?.url ?? "",
+      pendingUpdateCount: whJson.result?.pending_update_count ?? 0,
+      lastErrorMessage: whJson.result?.last_error_message ?? null,
+    };
+  } catch {
+    return {
+      tokenConfigured: true,
+      chatIdConfigured,
+      webhookSecretConfigured,
+      pollingEnabled,
+      botUsername: null,
+      webhookUrl: "",
+      pendingUpdateCount: 0,
+      lastErrorMessage: "Não foi possível consultar a API do Telegram.",
+    };
+  }
+}
+
+export async function configureTelegramWebhook(
+  baseUrl: string,
+): Promise<{ ok: boolean; webhookUrl?: string; error?: string }> {
+  const token = getBotToken();
+  if (!token) {
+    return { ok: false, error: "TELEGRAM_BOT_TOKEN não configurado no servidor." };
+  }
+  const cleanBase = baseUrl.replace(/\/+$/, "");
+  if (!cleanBase.startsWith("https://")) {
+    return {
+      ok: false,
+      error: "O webhook do Telegram exige HTTPS (use no domínio publicado da Vercel).",
+    };
+  }
+  const webhookUrl = `${cleanBase}/api/telegram/webhook`;
+  const secret = process.env["TELEGRAM_WEBHOOK_SECRET"]?.trim();
+  const payload: Record<string, unknown> = {
+    url: webhookUrl,
+    allowed_updates: ["message", "channel_post", "callback_query"],
+    ...(secret ? { secret_token: secret } : {}),
+  };
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = (await res.json()) as { ok?: boolean; description?: string };
+    if (!res.ok || !body.ok) {
+      return { ok: false, error: body.description ?? "Falha ao registrar webhook no Telegram." };
+    }
+    return { ok: true, webhookUrl };
+  } catch {
+    return { ok: false, error: "Erro de rede ao conectar na API do Telegram." };
+  }
+}

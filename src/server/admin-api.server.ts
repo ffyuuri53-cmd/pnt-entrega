@@ -23,7 +23,11 @@ import {
   updateSystemConfig,
   type CadastroStatus,
 } from "./store.server";
-import { notifySecurityAlert } from "./telegram.server";
+import {
+  configureTelegramWebhook,
+  getTelegramBotDiagnostics,
+  notifySecurityAlert,
+} from "./telegram.server";
 
 function json(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
@@ -237,6 +241,28 @@ export async function handleAdminApiRequest(
       return json({ ok: false, error: "Chave não encontrada." }, 404);
     }
     return json({ ok: true });
+  }
+
+  if (path === "/api/admin/telegram/status" && method === "GET") {
+    const diag = await getTelegramBotDiagnostics();
+    return json({ ok: true, ...diag });
+  }
+
+  if (path === "/api/admin/telegram/webhook" && method === "POST") {
+    const reqUrl = new URL(request.url);
+    const proto =
+      request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+      reqUrl.protocol.replace(":", "");
+    const host =
+      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+      request.headers.get("host") ||
+      reqUrl.host;
+    const baseUrl = `${proto}://${host}`;
+    const res = await configureTelegramWebhook(baseUrl);
+    if (!res.ok) {
+      return json({ ok: false, error: res.error }, 400);
+    }
+    return json({ ok: true, webhookUrl: res.webhookUrl });
   }
 
   return json({ ok: false, error: "Endpoint de gerenciamento não encontrado." }, 404);
