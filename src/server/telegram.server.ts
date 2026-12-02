@@ -1390,3 +1390,74 @@ export async function configureTelegramWebhook(
     return { ok: false, error: "Erro de rede ao conectar na API do Telegram." };
   }
 }
+
+export async function testTelegramBotAction(
+  action: "ping" | "menu" | "pixel_test",
+): Promise<{ ok: boolean; detail?: string; error?: string }> {
+  const token = getBotToken();
+  const chatId = getAdminChatId();
+  if (!token) {
+    return { ok: false, error: "TELEGRAM_BOT_TOKEN não configurado no servidor." };
+  }
+  if (!chatId) {
+    return {
+      ok: false,
+      error:
+        "TELEGRAM_CHAT_ID não configurado na Vercel. Envie /id no grupo e adicione o ID na Vercel.",
+    };
+  }
+
+  let payload: Record<string, unknown>;
+  if (action === "menu") {
+    const home = buildDashboardHome();
+    payload = {
+      chat_id: chatId,
+      text: home.text,
+      parse_mode: "HTML",
+      reply_markup: home.reply_markup,
+    };
+  } else if (action === "pixel_test") {
+    payload = {
+      chat_id: chatId,
+      text: [
+        `🟢 <b>PIXEL · TESTE DE ENTRADA AUTOMÁTICA</b>`,
+        `• Rota: <code>/</code> · <b>desktop</b>`,
+        `• Origem: Painel de Gerenciamento (Teste)`,
+        `• Horário: ${formatHoraBR(new Date().toISOString())}`,
+      ].join("\n"),
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: "🚪 Entradas & Saídas", callback_data: "dash:traffic" },
+            { text: "📊 Resumo", callback_data: "dash:summary" },
+          ],
+        ],
+      },
+    };
+  } else {
+    payload = {
+      chat_id: chatId,
+      text: `✅ <b>Teste de conexão concluído!</b>\nBot sincronizado e respondendo normalmente em ${formatHoraBR(new Date().toISOString())}.`,
+      parse_mode: "HTML",
+      reply_markup: {
+        inline_keyboard: [[{ text: "🎛️ Abrir Painel de Botões", callback_data: "dash:home" }]],
+      },
+    };
+  }
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = (await res.json()) as { ok?: boolean; description?: string };
+    if (!res.ok || !body.ok) {
+      return { ok: false, error: body.description ?? "Telegram recusou o envio da mensagem." };
+    }
+    return { ok: true, detail: `Mensagem de teste (${action}) enviada para ${chatId}.` };
+  } catch {
+    return { ok: false, error: "Erro de rede ao enviar teste para o Telegram." };
+  }
+}

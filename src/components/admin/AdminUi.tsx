@@ -222,3 +222,49 @@ export function ThemeToggle({ isDark, onToggle }: { isDark: boolean; onToggle: (
     </button>
   );
 }
+
+export function ModernCheckCard({
+  checked,
+  title,
+  description,
+  onChange,
+}: {
+  checked: boolean;
+  title: string;
+  description: string;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 text-left transition ${
+        checked
+          ? "border-primary bg-primary/8 shadow-[0_6px_18px_-6px_rgba(52,131,250,0.35)]"
+          : "border-border/80 bg-card hover:border-border hover:bg-muted/30"
+      }`}
+    >
+      <div className="min-w-0">
+        <div className="text-xs font-extrabold text-foreground">{title}</div>
+        <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+          {description}
+        </div>
+      </div>
+      <span
+        className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
+          checked ? "bg-primary" : "bg-muted-foreground/30"
+        }`}
+      >
+        <span
+          className={`grid size-5 place-items-center rounded-full bg-white text-primary shadow-sm transition-transform ${
+            checked ? "translate-x-5" : "translate-x-0"
+          }`}
+        >
+          {checked && <Check className="size-3 stroke-[3]" />}
+        </span>
+      </span>
+    </button>
+  );
+}

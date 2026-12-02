@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -6,7 +7,9 @@ import { getSystemConfig, updateSystemConfig } from "./store.server";
 
 const execFileAsync = promisify(execFile);
 const BRAND_DIR = path.resolve(process.cwd(), "data", "brand");
+const TMP_BRAND_DIR = path.join(os.tmpdir(), "ponto-parceiro-brand");
 const PUBLIC_DIR = path.resolve(process.cwd(), "public");
+const brandMemoryCache = new Map<BrandAssetKind, { bytes: Buffer; mime: string }>();
 
 const MIME_BY_EXT: Record<string, string> = {
   png: "image/png",
@@ -33,18 +36,29 @@ export function saveBrandAsset(
   ext: string,
 ): { ok: true; filename: string } | { ok: false; error: string } {
   const cleanExt = ext.toLowerCase().replace(/[^a-z0-9]/g, "");
-  if (!MIME_BY_EXT[cleanExt]) {
+  const mime = MIME_BY_EXT[cleanExt];
+  if (!mime) {
     return { ok: false, error: "Formato não suportado. Use PNG, JPG, WEBP, ICO ou SVG." };
   }
-  if (bytes.byteLength === 0 || bytes.byteLength > 2 * 1024 * 1024) {
-    return { ok: false, error: "Imagem deve ter entre 1 byte e 2 MB." };
+  if (bytes.byteLength === 0 || bytes.byteLength > 4 * 1024 * 1024) {
+    return { ok: false, error: "Imagem deve ter entre 1 byte e 4 MB." };
   }
-  if (!fs.existsSync(BRAND_DIR)) {
-    fs.mkdirSync(BRAND_DIR, { recursive: true });
-  }
+
   const filename = `${kind}.${cleanExt}`;
-  const fullPath = path.join(BRAND_DIR, filename);
-  fs.writeFileSync(fullPath, bytes);
+  const buffer = Buffer.from(bytes);
+  brandMemoryCache.set(kind, { bytes: buffer, mime });
+
+  for (const dir of [BRAND_DIR, TMP_BRAND_DIR]) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(path.join(dir, filename), buffer);
+      break;
+    } catch {
+      // Fallback para diretório temporário em ambientes read-only (ex.: Vercel)
+    }
+  }
 
   if (kind === "logo") updateSystemConfig({ logoFile: filename });
   else if (kind === "favicon") updateSystemConfig({ faviconFile: filename });
@@ -55,6 +69,9 @@ export function saveBrandAsset(
 }
 
 export function readBrandAsset(kind: BrandAssetKind): { bytes: Buffer; mime: string } | null {
+  const cached = brandMemoryCache.get(kind);
+  if (cached) return cached;
+
   const cfg = getSystemConfig();
   const filename =
     kind === "logo"
@@ -67,11 +84,13 @@ export function readBrandAsset(kind: BrandAssetKind): { bytes: Buffer; mime: str
             ? cfg.operacaoFile
             : cfg.fachadaFile;
   if (filename) {
-    const fullPath = path.join(BRAND_DIR, path.basename(filename));
-    if (fs.existsSync(fullPath)) {
-      const ext = path.extname(filename).slice(1).toLowerCase();
-      const mime = MIME_BY_EXT[ext] ?? "application/octet-stream";
-      return { bytes: fs.readFileSync(fullPath), mime };
+    for (const dir of [BRAND_DIR, TMP_BRAND_DIR]) {
+      const fullPath = path.join(dir, path.basename(filename));
+      if (fs.existsSync(fullPath)) {
+        const ext = path.extname(filename).slice(1).toLowerCase();
+        const mime = MIME_BY_EXT[ext] ?? "application/octet-stream";
+        return { bytes: fs.readFileSync(fullPath), mime };
+      }
     }
   }
 

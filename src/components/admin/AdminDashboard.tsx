@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { applyBrandTheme, BRAND_THEMES, type BrandThemeId } from "@/lib/themes";
-import { ConfirmModal, CustomSelect, ThemeToggle, ToastStack, type ToastItem } from "./AdminUi";
+import {
+  ConfirmModal,
+  CustomSelect,
+  ModernCheckCard,
+  ThemeToggle,
+  ToastStack,
+  type ToastItem,
+} from "./AdminUi";
 import {
   Activity,
   CheckCircle2,
@@ -342,17 +349,25 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
   const uploadDataUrl = useCallback(
     async (kind: AssetKind, dataUrl: string) => {
-      const res = await fetch("/api/gerenciamento/brand/upload", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ kind, dataUrl }),
-      });
-      if (res.ok) {
-        showToast("Imagem atualizada e sincronizada no site.");
-        setBrandVersion(String(Date.now()));
-        await loadOverview();
-      } else {
-        showToast("Falha ao enviar imagem (use PNG, JPG, WEBP ou SVG até 2 MB).");
+      try {
+        const res = await fetch("/api/gerenciamento/brand/upload", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ kind, dataUrl }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        if (res.ok && data.ok) {
+          showToast("Imagem atualizada e sincronizada no site.");
+          setBrandVersion(String(Date.now()));
+          await loadOverview();
+        } else {
+          showToast(
+            data.error ?? "Falha ao enviar imagem (use PNG, JPG, WEBP ou SVG até 4 MB).",
+            "error",
+          );
+        }
+      } catch {
+        showToast("Erro de rede ou imagem muito grande ao enviar.", "error");
       }
     },
     [loadOverview],
@@ -426,6 +441,24 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         })();
       },
     });
+  }
+
+  async function handleTestBot(action: "ping" | "menu" | "pixel_test") {
+    const res = await fetch("/api/gerenciamento/telegram/test", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      detail?: string;
+      error?: string;
+    };
+    if (res.ok && data.ok) {
+      showToast(data.detail ?? "Teste enviado para o Telegram!");
+    } else {
+      showToast(data.error ?? "Não foi possível testar o bot.", "error");
+    }
   }
 
   async function handleLogoutClick() {
@@ -949,38 +982,18 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               <div className="space-y-3 rounded-2xl border border-border/70 bg-muted/30 p-3.5">
                 <div className="text-xs font-extrabold">Comportamento Pós-Cadastro (Etapa 3)</div>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 text-xs transition hover:border-primary/60">
-                    <input
-                      type="checkbox"
-                      checked={etapa3Modo === "whatsapp"}
-                      onChange={(e) =>
-                        setEtapa3Modo(e.target.checked ? "whatsapp" : "agente_contato")
-                      }
-                      className="mt-0.5 size-4 accent-primary"
-                    />
-                    <div>
-                      <div className="font-bold">Redirecionar direto ao WhatsApp</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        Desmarque para desabilitar o redirecionamento automático.
-                      </div>
-                    </div>
-                  </label>
-                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-card p-3 text-xs transition hover:border-primary/60">
-                    <input
-                      type="checkbox"
-                      checked={etapa3Modo === "agente_contato"}
-                      onChange={(e) =>
-                        setEtapa3Modo(e.target.checked ? "agente_contato" : "whatsapp")
-                      }
-                      className="mt-0.5 size-4 accent-primary"
-                    />
-                    <div>
-                      <div className="font-bold">Aguardar contato do agente</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        Exibe protocolo e confirma que a equipe entrará em contato.
-                      </div>
-                    </div>
-                  </label>
+                  <ModernCheckCard
+                    checked={etapa3Modo === "whatsapp"}
+                    title="Redirecionar direto ao WhatsApp"
+                    description="Desative para desabilitar o redirecionamento automático."
+                    onChange={(next) => setEtapa3Modo(next ? "whatsapp" : "agente_contato")}
+                  />
+                  <ModernCheckCard
+                    checked={etapa3Modo === "agente_contato"}
+                    title="Aguardar contato do agente"
+                    description="Exibe protocolo e confirma que a equipe entrará em contato."
+                    onChange={(next) => setEtapa3Modo(next ? "agente_contato" : "whatsapp")}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold">
@@ -1252,32 +1265,78 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               </div>
 
               <div className="mt-5 border-t border-border pt-4">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-xs font-extrabold uppercase text-muted-foreground">
                     Bot Telegram & Webhook
                   </h3>
-                  <button
-                    type="button"
-                    onClick={() => void handleActivateWebhook()}
-                    className="rounded-xl bg-primary px-3 py-1.5 text-[11px] font-extrabold text-primary-foreground shadow-sm hover:opacity-95"
-                  >
-                    Ativar Webhook aqui
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void loadBotDiag()}
+                      className="rounded-xl border border-border bg-background px-2.5 py-1.5 text-[11px] font-bold hover:bg-muted"
+                    >
+                      Status Real
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleActivateWebhook()}
+                      className="rounded-xl bg-primary px-3 py-1.5 text-[11px] font-extrabold text-primary-foreground shadow-sm hover:opacity-95"
+                    >
+                      Ativar Webhook aqui
+                    </button>
+                  </div>
                 </div>
                 {botDiag && (
-                  <div className="mt-2.5 space-y-1 rounded-xl bg-muted/40 p-3 text-[11px]">
-                    <div>
-                      Bot: <strong>{botDiag.botUsername ? `@${botDiag.botUsername}` : "—"}</strong>{" "}
-                      · Token: {botDiag.tokenConfigured ? "✅" : "❌"} · Chat ID:{" "}
-                      {botDiag.chatIdConfigured ? "✅" : "❌"}
+                  <div className="mt-3 space-y-2.5 rounded-2xl border border-border/70 bg-muted/30 p-3.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-lg bg-background px-2 py-1 font-bold">
+                        Bot: {botDiag.botUsername ? `@${botDiag.botUsername}` : "—"}
+                      </span>
+                      <span
+                        className={`rounded-lg px-2 py-1 font-bold ${botDiag.tokenConfigured ? "bg-emerald-500/15 text-emerald-500" : "bg-rose-500/15 text-rose-500"}`}
+                      >
+                        Token: {botDiag.tokenConfigured ? "OK" : "Faltando"}
+                      </span>
+                      <span
+                        className={`rounded-lg px-2 py-1 font-bold ${botDiag.chatIdConfigured ? "bg-emerald-500/15 text-emerald-500" : "bg-rose-500/15 text-rose-500"}`}
+                      >
+                        Chat ID: {botDiag.chatIdConfigured ? "Configurado" : "Não definido"}
+                      </span>
+                      <span className="rounded-lg bg-background px-2 py-1 text-muted-foreground">
+                        Pendentes: {botDiag.pendingUpdateCount}
+                      </span>
                     </div>
                     <div className="truncate text-muted-foreground">
-                      Webhook:{" "}
-                      {botDiag.webhookUrl || "Não configurado (use o botão acima na Vercel)"}
+                      Webhook: {botDiag.webhookUrl || "Não configurado"}
                     </div>
                     {botDiag.lastErrorMessage && (
-                      <div className="text-rose-500">Último erro: {botDiag.lastErrorMessage}</div>
+                      <div className="rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-rose-500">
+                        Último erro Telegram: {botDiag.lastErrorMessage}
+                      </div>
                     )}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleTestBot("ping")}
+                        className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-bold hover:border-primary"
+                      >
+                        Testar Conexão
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleTestBot("menu")}
+                        className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-bold hover:border-primary"
+                      >
+                        Enviar Painel de Botões
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleTestBot("pixel_test")}
+                        className="rounded-lg border border-border bg-background px-2.5 py-1.5 font-bold hover:border-primary"
+                      >
+                        Testar Alerta Pixel
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

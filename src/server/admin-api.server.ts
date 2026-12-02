@@ -27,6 +27,7 @@ import {
   configureTelegramWebhook,
   getTelegramBotDiagnostics,
   notifySecurityAlert,
+  testTelegramBotAction,
 } from "./telegram.server";
 
 function json(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
@@ -191,7 +192,7 @@ export async function handleAdminApiRequest(
   }
 
   if (path === "/api/admin/brand/upload" && method === "POST") {
-    const body = await readJson<{ kind?: string; dataUrl?: string }>(request, 3 * 1024 * 1024);
+    const body = await readJson<{ kind?: string; dataUrl?: string }>(request, 6 * 1024 * 1024);
     const validKinds: BrandAssetKind[] = ["logo", "favicon", "hero", "operacao", "fachada"];
     if (!body?.kind || !validKinds.includes(body.kind as BrandAssetKind)) {
       return json(
@@ -200,8 +201,8 @@ export async function handleAdminApiRequest(
       );
     }
     const kind = body.kind as BrandAssetKind;
-    const match = /^data:image\/([a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=]+)$/.exec(
-      body.dataUrl ?? "",
+    const match = /^data:image\/([a-zA-Z0-9+.-]+)(?:;[^;,]+)*;base64,([\s\S]+)$/.exec(
+      (body.dataUrl ?? "").trim(),
     );
     if (!match) {
       return json(
@@ -216,7 +217,8 @@ export async function handleAdminApiRequest(
         : rawMimeSub === "svg+xml"
           ? "svg"
           : rawMimeSub;
-    const bytes = Uint8Array.from(Buffer.from(match[2]!, "base64"));
+    const cleanB64 = match[2]!.replace(/\s+/g, "");
+    const bytes = Uint8Array.from(Buffer.from(cleanB64, "base64"));
     const saved = saveBrandAsset(kind, bytes, ext);
     if (!saved.ok) {
       return json({ ok: false, error: saved.error }, 400);
@@ -263,6 +265,16 @@ export async function handleAdminApiRequest(
       return json({ ok: false, error: res.error }, 400);
     }
     return json({ ok: true, webhookUrl: res.webhookUrl });
+  }
+
+  if (path === "/api/admin/telegram/test" && method === "POST") {
+    const body = await readJson<{ action?: string }>(request, 2048);
+    const action = body?.action === "menu" || body?.action === "pixel_test" ? body.action : "ping";
+    const res = await testTelegramBotAction(action);
+    if (!res.ok) {
+      return json({ ok: false, error: res.error }, 400);
+    }
+    return json({ ok: true, detail: res.detail });
   }
 
   return json({ ok: false, error: "Endpoint de gerenciamento não encontrado." }, 404);
