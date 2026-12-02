@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { CadastroEtapas } from "@/components/CadastroEtapas";
 import { useAntiInspectShield, useSiteTelemetry } from "@/lib/client-shield";
+import { applyBrandTheme } from "@/lib/themes";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -37,6 +38,7 @@ interface PublicBrandConfig {
   siteDescription: string;
   hasCustomLogo: boolean;
   hasCustomFavicon: boolean;
+  themeId?: string;
   atualizadoEm: string;
 }
 
@@ -88,6 +90,7 @@ function Index() {
           atualizadoEm: cfg.atualizadoEm || prev.atualizadoEm,
         }));
         if (cfg.siteTitle) document.title = cfg.siteTitle;
+        if (cfg.themeId) applyBrandTheme(cfg.themeId);
         if (cfg.siteDescription) {
           const meta = document.querySelector('meta[name="description"]');
           if (meta) meta.setAttribute("content", cfg.siteDescription);

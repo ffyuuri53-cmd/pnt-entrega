@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { soDigitos, type CadastroInput } from "@/lib/validacoes";
+import { isValidThemeId, type BrandThemeId } from "@/lib/themes";
 
 export type CadastroStatus = "pendente" | "em_analise" | "aprovado" | "rejeitado";
 
@@ -78,6 +79,7 @@ export interface SystemConfig {
   heroFile?: string;
   operacaoFile?: string;
   fachadaFile?: string;
+  themeId?: BrandThemeId;
   atualizadoEm: string;
 }
 
@@ -111,6 +113,7 @@ function defaultConfig(): SystemConfig {
       "Central de atendimento online, suporte dedicado e cadastro rápido para Pontos de Coleta parceiros.",
     logoFile: "logo.png",
     faviconFile: "favicon.png",
+    themeId: "ml-express",
     atualizadoEm: new Date().toISOString(),
   };
 }
@@ -169,6 +172,7 @@ function loadState(): DatabaseState {
               ...(typeof parsed.config.fachadaFile === "string" && parsed.config.fachadaFile
                 ? { fachadaFile: parsed.config.fachadaFile }
                 : {}),
+              ...(isValidThemeId(parsed.config.themeId) ? { themeId: parsed.config.themeId } : {}),
               atualizadoEm: parsed.config.atualizadoEm ?? new Date().toISOString(),
             }
           : defaultConfig(),
@@ -522,6 +526,7 @@ export function updateSystemConfig(
       | "heroFile"
       | "operacaoFile"
       | "fachadaFile"
+      | "themeId"
     >
   >,
 ): SystemConfig {
@@ -554,6 +559,11 @@ export function updateSystemConfig(
       ? { fachadaFile: patch.fachadaFile }
       : state.config.fachadaFile
         ? { fachadaFile: state.config.fachadaFile }
+        : {}),
+    ...(patch.themeId !== undefined
+      ? { themeId: patch.themeId }
+      : state.config.themeId
+        ? { themeId: state.config.themeId }
         : {}),
     atualizadoEm: new Date().toISOString(),
   };

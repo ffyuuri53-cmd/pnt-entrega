@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { applyBrandTheme, BRAND_THEMES, type BrandThemeId } from "@/lib/themes";
 import {
   Activity,
   CheckCircle2,
@@ -80,6 +81,7 @@ interface OverviewResponse {
     whatsappNumero: string;
     logoFile: string;
     faviconFile: string;
+    themeId?: BrandThemeId;
     atualizadoEm: string;
   };
 }
@@ -153,6 +155,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [siteDescription, setSiteDescription] = useState("");
   const [etapa3Modo, setEtapa3Modo] = useState<"whatsapp" | "agente_contato">("agente_contato");
   const [whatsappNumero, setWhatsappNumero] = useState("");
+  const [themeId, setThemeId] = useState<BrandThemeId>("ml-express");
   const [brandVersion, setBrandVersion] = useState("1");
 
   const showToast = (msg: string) => {
@@ -178,6 +181,10 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       setSiteDescription((prev) => prev || data.config.siteDescription);
       setEtapa3Modo(data.config.etapa3Modo);
       setWhatsappNumero(data.config.whatsappNumero);
+      if (data.config.themeId) {
+        setThemeId(data.config.themeId);
+        applyBrandTheme(data.config.themeId);
+      }
       setBrandVersion(data.config.atualizadoEm);
     }
   }, [onLogout]);
@@ -247,7 +254,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     const res = await fetch("/api/gerenciamento/brand", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ siteTitle, siteDescription, etapa3Modo, whatsappNumero }),
+      body: JSON.stringify({ siteTitle, siteDescription, etapa3Modo, whatsappNumero, themeId }),
     });
     if (res.ok) {
       showToast("Configurações de marca e atendimento sincronizadas.");
@@ -825,6 +832,45 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                     placeholder="5511999999999"
                     className="w-full rounded-xl border border-input bg-background px-3 py-2 text-xs outline-none focus:border-primary"
                   />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-xs font-bold">
+                  Templates de Cores Inteligentes (Combinando com a Marca)
+                </label>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {Object.values(BRAND_THEMES).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setThemeId(t.id);
+                        applyBrandTheme(t.id);
+                      }}
+                      className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
+                        themeId === t.id
+                          ? "border-primary bg-primary/5 ring-2 ring-primary/20"
+                          : "border-border hover:bg-muted/40"
+                      }`}
+                    >
+                      <div className="flex shrink-0 -space-x-1">
+                        {t.preview.map((hex) => (
+                          <span
+                            key={hex}
+                            className="size-5 rounded-full border border-white shadow-sm"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold">{t.nome}</div>
+                        <div className="truncate text-[10px] text-muted-foreground">
+                          {t.descricao}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
 

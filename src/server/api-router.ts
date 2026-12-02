@@ -61,6 +61,7 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
       siteDescription: cfg.siteDescription,
       hasCustomLogo: Boolean(cfg.logoFile),
       hasCustomFavicon: Boolean(cfg.faviconFile),
+      themeId: cfg.themeId ?? "ml-express",
       atualizadoEm: cfg.atualizadoEm,
     });
   }

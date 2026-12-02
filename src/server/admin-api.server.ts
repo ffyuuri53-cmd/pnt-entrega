@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidThemeId } from "@/lib/themes";
 import { generateAiTitleAndDescription, saveBrandAsset, type BrandAssetKind } from "./brand.server";
 import {
   clearFailedAdminLogin,
@@ -57,6 +58,7 @@ const brandUpdateSchema = z.object({
     .max(20)
     .transform((v) => v.replace(/\D/g, ""))
     .optional(),
+  themeId: z.string().refine(isValidThemeId).optional(),
 });
 
 export async function handleAdminApiRequest(
@@ -173,6 +175,7 @@ export async function handleAdminApiRequest(
       patch.siteDescription = parsed.data.siteDescription;
     if (parsed.data.etapa3Modo !== undefined) patch.etapa3Modo = parsed.data.etapa3Modo;
     if (parsed.data.whatsappNumero !== undefined) patch.whatsappNumero = parsed.data.whatsappNumero;
+    if (parsed.data.themeId !== undefined) patch.themeId = parsed.data.themeId;
     const config = updateSystemConfig(patch);
     return json({ ok: true, config });
   }
