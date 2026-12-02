@@ -23,7 +23,8 @@ export const Route = createFileRoute("/")({
       { title: "Ponto Parceiro — Seja uma agência de entregas" },
       {
         name: "description",
-        content: "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
+        content:
+          "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
       },
     ],
   }),
@@ -67,7 +68,8 @@ function Index() {
 
   const [brand, setBrand] = useState<PublicBrandConfig>({
     siteTitle: "Ponto Parceiro — Seja uma agência de entregas",
-    siteDescription: "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
+    siteDescription:
+      "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
     hasCustomLogo: false,
     hasCustomFavicon: false,
     atualizadoEm: "1",
@@ -91,7 +93,11 @@ function Index() {
         }
         if (cfg.hasCustomFavicon) {
           const icon = document.querySelector('link[rel="icon"]');
-          if (icon) icon.setAttribute("href", `/api/brand/favicon?v=${encodeURIComponent(cfg.atualizadoEm ?? "1")}`);
+          if (icon)
+            icon.setAttribute(
+              "href",
+              `/api/brand/favicon?v=${encodeURIComponent(cfg.atualizadoEm ?? "1")}`,
+            );
         }
       })
       .catch(() => {});
@@ -122,9 +128,7 @@ function Index() {
             <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight">
               {brand.siteTitle}
             </h1>
-            <p className="mt-2.5 text-sm leading-relaxed opacity-85">
-              {brand.siteDescription}
-            </p>
+            <p className="mt-2.5 text-sm leading-relaxed opacity-85">{brand.siteDescription}</p>
             <a
               href="#cadastro"
               className="mt-5 block w-full rounded-2xl bg-brand py-3.5 text-center text-sm font-extrabold text-brand-foreground shadow-lg shadow-brand/20 transition active:scale-[0.98]"
@@ -146,11 +150,26 @@ function Index() {
         <section id="beneficios" className="-mt-6 px-4">
           <div className="space-y-3">
             {[
-              { i: Truck, t: "Os pacotes chegam até você", d: "Guarde com segurança até o comprador ou transportador retirar." },
-              { i: PackageCheck, t: "Receba e entregue no balcão", d: "Operação simples direto pelo celular em poucos minutos." },
-              { i: Wallet, t: "Renda extra sem investimento", d: "Ganhe por pacote atendido e aumente o movimento da loja." },
+              {
+                i: Truck,
+                t: "Os pacotes chegam até você",
+                d: "Guarde com segurança até o comprador ou transportador retirar.",
+              },
+              {
+                i: PackageCheck,
+                t: "Receba e entregue no balcão",
+                d: "Operação simples direto pelo celular em poucos minutos.",
+              },
+              {
+                i: Wallet,
+                t: "Renda extra sem investimento",
+                d: "Ganhe por pacote atendido e aumente o movimento da loja.",
+              },
             ].map(({ i: I, t, d }) => (
-              <div key={t} className="flex items-start gap-3.5 rounded-2xl border border-border/60 bg-card p-4 shadow-sm">
+              <div
+                key={t}
+                className="flex items-start gap-3.5 rounded-2xl border border-border/60 bg-card p-4 shadow-sm"
+              >
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-brand-foreground">
                   <I className="size-5" />
                 </span>
@@ -204,7 +223,10 @@ function Index() {
                 { i: Smartphone, t: "Celular com acesso à internet" },
                 { i: Building2, t: "Espaço organizado para pacotes" },
               ].map(({ i: I, t }) => (
-                <li key={t} className="flex items-center gap-3 rounded-xl bg-ink-foreground/10 px-3 py-2.5 text-xs font-medium">
+                <li
+                  key={t}
+                  className="flex items-center gap-3 rounded-xl bg-ink-foreground/10 px-3 py-2.5 text-xs font-medium"
+                >
                   <I className="size-4 shrink-0 text-brand" />
                   <span>{t}</span>
                 </li>
@@ -235,9 +257,15 @@ function Index() {
           </div>
 
           <nav className="mt-5 flex items-center gap-4 border-y border-ink-foreground/10 py-3 text-xs font-medium opacity-85">
-            <a href="#beneficios" className="hover:text-brand">Benefícios</a>
-            <a href="#requisitos" className="hover:text-brand">Requisitos</a>
-            <a href="#cadastro" className="hover:text-brand">Cadastro</a>
+            <a href="#beneficios" className="hover:text-brand">
+              Benefícios
+            </a>
+            <a href="#requisitos" className="hover:text-brand">
+              Requisitos
+            </a>
+            <a href="#cadastro" className="hover:text-brand">
+              Cadastro
+            </a>
           </nav>
 
           <div className="mt-4 space-y-1.5 text-[11px] leading-relaxed opacity-70">
@@ -245,9 +273,7 @@ function Index() {
               <CheckCircle2 className="size-3.5 shrink-0 text-brand" />
               Dados tratados em conformidade com a LGPD.
             </p>
-            <p>
-              Atender aos requisitos não garante a aprovação automática da solicitação.
-            </p>
+            <p>Atender aos requisitos não garante a aprovação automática da solicitação.</p>
             <p className="pt-1 font-medium opacity-80">
               © {new Date().getFullYear()} Ponto Parceiro · Operação Mobile
             </p>

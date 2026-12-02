@@ -85,10 +85,17 @@ export function CadastroEtapas() {
 
   useEffect(() => {
     fetch("/api/config/public")
-      .then((r) => r.json() as Promise<{ etapa3Modo?: "whatsapp" | "agente_contato"; whatsappConfigurado?: boolean }>)
+      .then(
+        (r) =>
+          r.json() as Promise<{
+            etapa3Modo?: "whatsapp" | "agente_contato";
+            whatsappConfigurado?: boolean;
+          }>,
+      )
       .then((cfg) => {
         if (cfg.etapa3Modo) setEtapa3Modo(cfg.etapa3Modo);
-        if (typeof cfg.whatsappConfigurado === "boolean") setWhatsappConfigurado(cfg.whatsappConfigurado);
+        if (typeof cfg.whatsappConfigurado === "boolean")
+          setWhatsappConfigurado(cfg.whatsappConfigurado);
       })
       .catch(() => {});
   }, []);
@@ -148,7 +155,9 @@ export function CadastroEtapas() {
             loja_uf: json.uf ?? "",
           }));
           setErros((e) => ({ ...e, loja_cidade: "", loja_uf: "", loja_cep: "" }));
-          setCepInfo(json.bairro ? `${json.bairro} — preenchido automaticamente` : "Cidade e UF preenchidos");
+          setCepInfo(
+            json.bairro ? `${json.bairro} — preenchido automaticamente` : "Cidade e UF preenchidos",
+          );
         }
       }
     } catch {
@@ -197,7 +206,9 @@ export function CadastroEtapas() {
       };
 
       if (!res.ok || !body.ok) {
-        setFalha(body.error ?? "Não foi possível enviar agora. Verifique os dados e tente novamente.");
+        setFalha(
+          body.error ?? "Não foi possível enviar agora. Verifique os dados e tente novamente.",
+        );
         setEnviando(false);
         return;
       }
@@ -232,11 +243,13 @@ export function CadastroEtapas() {
         <h3 className="text-2xl font-bold">Cadastro concluído!</h3>
         {etapa3Modo === "whatsapp" && whatsappUrl ? (
           <p className="mt-2 text-muted-foreground">
-            Seu cadastro para <strong>{val("loja_nome")}</strong> foi registrado. Clique abaixo para continuar e finalizar o processo diretamente no nosso WhatsApp!
+            Seu cadastro para <strong>{val("loja_nome")}</strong> foi registrado. Clique abaixo para
+            continuar e finalizar o processo diretamente no nosso WhatsApp!
           </p>
         ) : (
           <p className="mt-2 text-muted-foreground">
-            Recebemos os dados de <strong>{val("loja_nome")}</strong>! Um agente parceiro vai entrar em contato com você em breve para continuar e finalizar o processo de cadastro.
+            Recebemos os dados de <strong>{val("loja_nome")}</strong>! Um agente parceiro vai entrar
+            em contato com você em breve para continuar e finalizar o processo de cadastro.
           </p>
         )}
         <div className="mx-auto mt-5 inline-flex items-center gap-2 rounded-2xl border border-brand/50 bg-brand/15 px-4 py-2.5 text-sm font-bold text-foreground">
@@ -289,12 +302,17 @@ export function CadastroEtapas() {
         <span className="inline-flex items-center gap-1.5 text-foreground">
           <Sparkles className="size-3.5 text-primary" /> Cadastro rápido em 3 passos
         </span>
-        <span>Etapa {etapa + 1} de {ETAPAS.length}</span>
+        <span>
+          Etapa {etapa + 1} de {ETAPAS.length}
+        </span>
       </div>
 
       <ol className="relative mb-7 grid grid-cols-3">
         <div className="absolute left-[16.6%] right-[16.6%] top-5 h-1 rounded-full bg-muted">
-          <div className="h-full rounded-full bg-brand transition-all duration-500" style={{ width: `${progresso}%` }} />
+          <div
+            className="h-full rounded-full bg-brand transition-all duration-500"
+            style={{ width: `${progresso}%` }}
+          />
         </div>
         {ETAPAS.map((e, i) => {
           const Icone = e.icone;
@@ -313,7 +331,9 @@ export function CadastroEtapas() {
               >
                 {feito ? <Check className="size-5" /> : <Icone className="size-5" />}
               </button>
-              <span className={`text-xs font-bold ${i === etapa ? "text-foreground" : "text-muted-foreground"}`}>
+              <span
+                className={`text-xs font-bold ${i === etapa ? "text-foreground" : "text-muted-foreground"}`}
+              >
                 {e.titulo}
               </span>
               <span className="hidden text-[11px] text-muted-foreground sm:block">{e.sub}</span>
@@ -325,37 +345,67 @@ export function CadastroEtapas() {
       <form
         onSubmit={(ev) => {
           ev.preventDefault();
-          etapa < 2 ? avancar() : void enviar();
+          if (etapa < 2) {
+            avancar();
+          } else {
+            void enviar();
+          }
         }}
         noValidate
         className="space-y-4"
       >
         {etapa === 0 && (
           <>
-            <Cabecalho titulo="Dados do atendente" sub="Identificação rápida de quem está cadastrando." />
-            <Campo id="atendente_nome" label="Nome e sobrenome" erro={erros["atendente_nome"]} ok={val("atendente_nome").trim().split(/\s+/).length >= 2 && !erros["atendente_nome"]}>
+            <Cabecalho
+              titulo="Dados do atendente"
+              sub="Identificação rápida de quem está cadastrando."
+            />
+            <Campo
+              id="atendente_nome"
+              label="Nome e sobrenome"
+              erro={erros["atendente_nome"]}
+              ok={val("atendente_nome").trim().split(/\s+/).length >= 2 && !erros["atendente_nome"]}
+            >
               <input
                 id="atendente_nome"
                 autoComplete="name"
                 maxLength={80}
                 value={val("atendente_nome")}
-                onChange={(e) => set("atendente_nome", e.target.value.replace(/[^A-Za-zÀ-ÿ' ]/g, ""))}
+                onChange={(e) =>
+                  set("atendente_nome", e.target.value.replace(/[^A-Za-zÀ-ÿ' ]/g, ""))
+                }
                 className={cls(erros["atendente_nome"])}
                 placeholder="Ex.: Ana Souza"
               />
             </Campo>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Campo id="atendente_matricula" label="Matrícula" erro={erros["atendente_matricula"]} dica="4 a 12 caracteres" ok={/^[A-Za-z0-9]{4,12}$/.test(val("atendente_matricula"))}>
+              <Campo
+                id="atendente_matricula"
+                label="Matrícula"
+                erro={erros["atendente_matricula"]}
+                dica="4 a 12 caracteres"
+                ok={/^[A-Za-z0-9]{4,12}$/.test(val("atendente_matricula"))}
+              >
                 <input
                   id="atendente_matricula"
                   maxLength={12}
                   value={val("atendente_matricula")}
-                  onChange={(e) => set("atendente_matricula", e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase())}
+                  onChange={(e) =>
+                    set(
+                      "atendente_matricula",
+                      e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase(),
+                    )
+                  }
                   className={cls(erros["atendente_matricula"])}
                   placeholder="AT1234"
                 />
               </Campo>
-              <Campo id="atendente_telefone" label="Celular / WhatsApp" erro={erros["atendente_telefone"]} ok={telefoneValido(val("atendente_telefone"))}>
+              <Campo
+                id="atendente_telefone"
+                label="Celular / WhatsApp"
+                erro={erros["atendente_telefone"]}
+                ok={telefoneValido(val("atendente_telefone"))}
+              >
                 <input
                   id="atendente_telefone"
                   type="tel"
@@ -372,8 +422,16 @@ export function CadastroEtapas() {
 
         {etapa === 1 && (
           <>
-            <Cabecalho titulo="Dados da loja" sub="Digite o CEP para preencher cidade e estado automaticamente." />
-            <Campo id="loja_nome" label="Nome da loja" erro={erros["loja_nome"]} ok={val("loja_nome").trim().length >= 2}>
+            <Cabecalho
+              titulo="Dados da loja"
+              sub="Digite o CEP para preencher cidade e estado automaticamente."
+            />
+            <Campo
+              id="loja_nome"
+              label="Nome da loja"
+              erro={erros["loja_nome"]}
+              ok={val("loja_nome").trim().length >= 2}
+            >
               <input
                 id="loja_nome"
                 maxLength={100}
@@ -383,7 +441,12 @@ export function CadastroEtapas() {
                 placeholder="Ex.: Mercadinho Central"
               />
             </Campo>
-            <Campo id="loja_cnpj" label="CNPJ" erro={erros["loja_cnpj"]} ok={cnpjValido(val("loja_cnpj"))}>
+            <Campo
+              id="loja_cnpj"
+              label="CNPJ"
+              erro={erros["loja_cnpj"]}
+              ok={cnpjValido(val("loja_cnpj"))}
+            >
               <input
                 id="loja_cnpj"
                 inputMode="numeric"
@@ -415,13 +478,20 @@ export function CadastroEtapas() {
                   id="loja_cidade"
                   maxLength={80}
                   value={val("loja_cidade")}
-                  onChange={(e) => set("loja_cidade", e.target.value.replace(/[^A-Za-zÀ-ÿ' -]/g, ""))}
+                  onChange={(e) =>
+                    set("loja_cidade", e.target.value.replace(/[^A-Za-zÀ-ÿ' -]/g, ""))
+                  }
                   className={cls(erros["loja_cidade"])}
                   placeholder="Campinas"
                 />
               </Campo>
               <Campo id="loja_uf" label="UF" erro={erros["loja_uf"]}>
-                <select id="loja_uf" value={val("loja_uf")} onChange={(e) => set("loja_uf", e.target.value)} className={cls(erros["loja_uf"])}>
+                <select
+                  id="loja_uf"
+                  value={val("loja_uf")}
+                  onChange={(e) => set("loja_uf", e.target.value)}
+                  className={cls(erros["loja_uf"])}
+                >
                   <option value="">UF</option>
                   {UFS.map((u) => (
                     <option key={u}>{u}</option>
@@ -444,9 +514,17 @@ export function CadastroEtapas() {
 
         {etapa === 2 && (
           <>
-            <Cabecalho titulo="Responsável & conclusão" sub="Quem receberá o contato de aprovação." />
+            <Cabecalho
+              titulo="Responsável & conclusão"
+              sub="Quem receberá o contato de aprovação."
+            />
             <div className="grid gap-3 sm:grid-cols-2">
-              <Campo id="lead_nome" label="Nome completo" erro={erros["lead_nome"]} ok={val("lead_nome").trim().split(/\s+/).length >= 2}>
+              <Campo
+                id="lead_nome"
+                label="Nome completo"
+                erro={erros["lead_nome"]}
+                ok={val("lead_nome").trim().split(/\s+/).length >= 2}
+              >
                 <input
                   id="lead_nome"
                   maxLength={80}
@@ -456,7 +534,12 @@ export function CadastroEtapas() {
                   placeholder="Ex.: Carlos Lima"
                 />
               </Campo>
-              <Campo id="lead_cpf" label="CPF" erro={erros["lead_cpf"]} ok={cpfValido(val("lead_cpf"))}>
+              <Campo
+                id="lead_cpf"
+                label="CPF"
+                erro={erros["lead_cpf"]}
+                ok={cpfValido(val("lead_cpf"))}
+              >
                 <input
                   id="lead_cpf"
                   inputMode="numeric"
@@ -519,7 +602,12 @@ export function CadastroEtapas() {
               erro={erros["lead_interesse"]}
             />
 
-            <Campo id="lead_observacoes" label="Observações (opcional)" erro={erros["lead_observacoes"]} dica={`${val("lead_observacoes").length}/500`}>
+            <Campo
+              id="lead_observacoes"
+              label="Observações (opcional)"
+              erro={erros["lead_observacoes"]}
+              dica={`${val("lead_observacoes").length}/500`}
+            >
               <textarea
                 id="lead_observacoes"
                 rows={2}
@@ -532,7 +620,8 @@ export function CadastroEtapas() {
             </Campo>
 
             <div className="rounded-2xl bg-muted/70 p-3.5 text-xs text-muted-foreground">
-              <strong className="text-foreground">Resumo rápido:</strong> {val("loja_nome")} ({val("loja_cidade")}/{val("loja_uf")}) · Atendente {val("atendente_matricula")}
+              <strong className="text-foreground">Resumo rápido:</strong> {val("loja_nome")} (
+              {val("loja_cidade")}/{val("loja_uf")}) · Atendente {val("atendente_matricula")}
             </div>
 
             <label className="flex items-start gap-3 text-sm">
@@ -542,10 +631,16 @@ export function CadastroEtapas() {
                 onChange={(e) => set("consentimento", e.target.checked)}
                 className="mt-1 size-5 accent-primary"
               />
-              <span>O responsável autoriza o uso dos dados para contato sobre a parceria (LGPD).</span>
+              <span>
+                O responsável autoriza o uso dos dados para contato sobre a parceria (LGPD).
+              </span>
             </label>
-            {erros["consentimento"] && <p className="text-sm text-destructive">{erros["consentimento"]}</p>}
-            {falha && <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{falha}</p>}
+            {erros["consentimento"] && (
+              <p className="text-sm text-destructive">{erros["consentimento"]}</p>
+            )}
+            {falha && (
+              <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{falha}</p>
+            )}
           </>
         )}
 

@@ -18,7 +18,10 @@ export function cnpjValido(valor: string): boolean {
   const c = soDigitos(valor);
   if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
   const dv = (base: string) => {
-    const pesos = base.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const pesos =
+      base.length === 12
+        ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+        : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
     const soma = [...base].reduce((s, d, i) => s + Number(d) * pesos[i]!, 0);
     const r = soma % 11;
     return r < 2 ? 0 : 11 - r;
@@ -35,30 +38,82 @@ export function telefoneValido(valor: string): boolean {
 }
 
 export const mascaraCPF = (v: string) =>
-  soDigitos(v).slice(0, 11).replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  soDigitos(v)
+    .slice(0, 11)
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d)/, "$1.$2")
+    .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
 export const mascaraCNPJ = (v: string) =>
-  soDigitos(v).slice(0, 14).replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
+  soDigitos(v)
+    .slice(0, 14)
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\d{4})(\d)/, "$1-$2");
 export const mascaraTelefone = (v: string) => {
   const d = soDigitos(v).slice(0, 11);
   if (d.length <= 10) return d.replace(/^(\d{2})(\d)/, "($1) $2").replace(/(\d{4})(\d)/, "$1-$2");
   return d.replace(/^(\d{2})(\d)/, "($1) $2").replace(/(\d{5})(\d)/, "$1-$2");
 };
-export const mascaraCEP = (v: string) => soDigitos(v).slice(0, 8).replace(/(\d{5})(\d)/, "$1-$2");
+export const mascaraCEP = (v: string) =>
+  soDigitos(v)
+    .slice(0, 8)
+    .replace(/(\d{5})(\d)/, "$1-$2");
 
-const nome = z.string().trim().min(3, "Mínimo de 3 letras").max(80, "Máximo de 80 caracteres")
-  .regex(/^[A-Za-zÀ-ÿ' ]+$/, "Use apenas letras").refine((v) => v.split(/\s+/).length >= 2, "Informe nome e sobrenome");
+const nome = z
+  .string()
+  .trim()
+  .min(3, "Mínimo de 3 letras")
+  .max(80, "Máximo de 80 caracteres")
+  .regex(/^[A-Za-zÀ-ÿ' ]+$/, "Use apenas letras")
+  .refine((v) => v.split(/\s+/).length >= 2, "Informe nome e sobrenome");
 const telefone = z.string().refine(telefoneValido, "Telefone inválido — use DDD + número");
 
 export const etapaAtendente = z.object({
   atendente_nome: nome,
-  atendente_matricula: z.string().trim().regex(/^[A-Za-z0-9]{4,12}$/, "De 4 a 12 letras ou números, sem espaços"),
+  atendente_matricula: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9]{4,12}$/, "De 4 a 12 letras ou números, sem espaços"),
   atendente_telefone: telefone,
 });
 
-export const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"] as const;
+export const UFS = [
+  "AC",
+  "AL",
+  "AP",
+  "AM",
+  "BA",
+  "CE",
+  "DF",
+  "ES",
+  "GO",
+  "MA",
+  "MT",
+  "MS",
+  "MG",
+  "PA",
+  "PB",
+  "PR",
+  "PE",
+  "PI",
+  "RJ",
+  "RN",
+  "RS",
+  "RO",
+  "RR",
+  "SC",
+  "SP",
+  "SE",
+  "TO",
+] as const;
 
 export const etapaLoja = z.object({
-  loja_nome: z.string().trim().min(2, "Informe o nome da loja").max(100, "Máximo de 100 caracteres"),
+  loja_nome: z
+    .string()
+    .trim()
+    .min(2, "Informe o nome da loja")
+    .max(100, "Máximo de 100 caracteres"),
   loja_cnpj: z.string().refine(cnpjValido, "CNPJ inválido"),
   loja_cep: z.string().refine((v) => soDigitos(v).length === 8, "CEP deve ter 8 números"),
   loja_cidade: z.string().trim().min(2, "Informe a cidade").max(80),

@@ -7,9 +7,10 @@ function getOrCreateSessionId(): string {
   if (typeof window === "undefined") return "";
   let id = window.sessionStorage.getItem(SESSION_KEY);
   if (!id) {
-    id = typeof crypto !== "undefined" && crypto.randomUUID
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    id =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     window.sessionStorage.setItem(SESSION_KEY, id);
   }
   return id;

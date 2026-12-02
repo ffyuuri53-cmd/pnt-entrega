@@ -18,11 +18,7 @@ export function extractClientIp(request: Request): string {
 }
 
 export function hashIp(ip: string): string {
-  return crypto
-    .createHmac("sha256", getSessionSecret())
-    .update(ip)
-    .digest("hex")
-    .slice(0, 16);
+  return crypto.createHmac("sha256", getSessionSecret()).update(ip).digest("hex").slice(0, 16);
 }
 
 const CLONER_AND_SCANNER_UAS = [
@@ -175,10 +171,17 @@ export function inspectRequestSecurity(request: Request): SecurityCheckResult {
       severidade: "media",
       ipHash,
       rota: pathname,
-      detalhe: isCadastroPost ? "Excesso de envios de cadastro" : "Excesso de requisições por minuto",
+      detalhe: isCadastroPost
+        ? "Excesso de envios de cadastro"
+        : "Excesso de requisições por minuto",
       bloqueado: true,
     });
-    return { allowed: false, status: 429, reason: "Muitas requisições. Aguarde um instante.", event };
+    return {
+      allowed: false,
+      status: 429,
+      reason: "Muitas requisições. Aguarde um instante.",
+      event,
+    };
   }
 
   return { allowed: true, ipHash };
@@ -258,10 +261,7 @@ export function verifyAdminKey(provided: string): boolean {
 export function createAdminSessionCookie(isHttps: boolean): string {
   const exp = Date.now() + SESSION_TTL_MS;
   const payload = Buffer.from(JSON.stringify({ role: "admin", exp })).toString("base64url");
-  const sig = crypto
-    .createHmac("sha256", getSessionSecret())
-    .update(payload)
-    .digest("base64url");
+  const sig = crypto.createHmac("sha256", getSessionSecret()).update(payload).digest("base64url");
   const token = `${payload}.${sig}`;
   const secureFlag = isHttps ? "; Secure" : "";
   return `${ADMIN_COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}${secureFlag}`;

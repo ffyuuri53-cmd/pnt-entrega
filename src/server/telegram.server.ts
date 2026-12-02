@@ -63,10 +63,7 @@ export function isTelegramConfigured(): boolean {
 }
 
 function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 const STATUS_BADGE: Record<CadastroStatus, string> = {
@@ -101,11 +98,15 @@ function formatHoraBR(iso: string): string {
   }
 }
 
-async function downloadTelegramFile(fileId: string): Promise<{ bytes: Uint8Array; ext: string } | null> {
+async function downloadTelegramFile(
+  fileId: string,
+): Promise<{ bytes: Uint8Array; ext: string } | null> {
   const token = getBotToken();
   if (!token) return null;
   try {
-    const metaRes = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`);
+    const metaRes = await fetch(
+      `https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`,
+    );
     if (!metaRes.ok) return null;
     const meta = (await metaRes.json()) as { ok?: boolean; result?: { file_path?: string } };
     const filePath = meta.result?.file_path;
@@ -170,7 +171,10 @@ async function callTelegramApi(method: string, payload: Record<string, unknown>)
   }
 }
 
-export function buildDashboardHome(): { text: string; reply_markup: { inline_keyboard: InlineKeyboard } } {
+export function buildDashboardHome(): {
+  text: string;
+  reply_markup: { inline_keyboard: InlineKeyboard };
+} {
   const s = getDailySummary();
   const sec = getSecurityStats();
   const cfg = getSystemConfig();
@@ -287,7 +291,10 @@ export function buildEtapa3ConfigView(): {
       inline_keyboard: [
         [
           {
-            text: cfg.etapa3Modo === "whatsapp" ? "• 📲 Modo WhatsApp (Ativo) •" : "📲 Ativar Modo WhatsApp",
+            text:
+              cfg.etapa3Modo === "whatsapp"
+                ? "• 📲 Modo WhatsApp (Ativo) •"
+                : "📲 Ativar Modo WhatsApp",
             callback_data: "cfg:mode:whatsapp",
           },
         ],
@@ -393,12 +400,24 @@ export function buildCadastrosListView(
 
   const filterRow1: InlineButton[] = [
     { text: filter === "all" ? "• Todos •" : "Todos", callback_data: "dash:cads:all:1" },
-    { text: filter === "pendente" ? "• Pendentes •" : "🟡 Pendentes", callback_data: "dash:cads:pendente:1" },
-    { text: filter === "em_analise" ? "• Análise •" : "🔵 Análise", callback_data: "dash:cads:em_analise:1" },
+    {
+      text: filter === "pendente" ? "• Pendentes •" : "🟡 Pendentes",
+      callback_data: "dash:cads:pendente:1",
+    },
+    {
+      text: filter === "em_analise" ? "• Análise •" : "🔵 Análise",
+      callback_data: "dash:cads:em_analise:1",
+    },
   ];
   const filterRow2: InlineButton[] = [
-    { text: filter === "aprovado" ? "• Aprovados •" : "🟢 Aprovados", callback_data: "dash:cads:aprovado:1" },
-    { text: filter === "rejeitado" ? "• Rejeitados •" : "🔴 Rejeitados", callback_data: "dash:cads:rejeitado:1" },
+    {
+      text: filter === "aprovado" ? "• Aprovados •" : "🟢 Aprovados",
+      callback_data: "dash:cads:aprovado:1",
+    },
+    {
+      text: filter === "rejeitado" ? "• Rejeitados •" : "🔴 Rejeitados",
+      callback_data: "dash:cads:rejeitado:1",
+    },
   ];
 
   const keyboard: InlineKeyboard = [
@@ -807,7 +826,9 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{ ha
     }
 
     const data = cq.data!;
-    const actor = cq.from.username ? `Telegram (@${cq.from.username})` : `Telegram (${cq.from.first_name ?? cq.from.id})`;
+    const actor = cq.from.username
+      ? `Telegram (@${cq.from.username})`
+      : `Telegram (${cq.from.first_name ?? cq.from.id})`;
     let view: { text: string; reply_markup: { inline_keyboard: InlineKeyboard } } | null = null;
     let toast = "Atualizado";
 
@@ -907,7 +928,9 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{ ha
           shot.bytes,
           "preview-mobile-lead.png",
           `📸 <b>PRINT PREVIEW REAL (VISÃO MOBILE DO LEAD · 390×844)</b>\n<i>Título, descrição, logo e layout atualizados ao vivo.</i>`,
-          { inline_keyboard: [[{ text: "🎨 Voltar para Aparência", callback_data: "dash:brand" }]] },
+          {
+            inline_keyboard: [[{ text: "🎨 Voltar para Aparência", callback_data: "dash:brand" }]],
+          },
         );
       }
       if (!view) return { handled: true };

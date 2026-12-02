@@ -100,15 +100,28 @@ describe("Blindagem, Entradas/Saídas, API e Bot Telegram", () => {
   it("registra entradas, saídas, cadastros via API e calcula resumo diário", async () => {
     const entryReq = new Request("http://localhost:3000/api/telemetry/entry", {
       method: "POST",
-      headers: { "content-type": "application/json", host: "localhost:3000", origin: "http://localhost:3000" },
-      body: JSON.stringify({ sessionId: "sess-1", rota: "/", device: "desktop", referrer: "direto" }),
+      headers: {
+        "content-type": "application/json",
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        sessionId: "sess-1",
+        rota: "/",
+        device: "desktop",
+        referrer: "direto",
+      }),
     });
     const entryRes = await handleApiRequest(entryReq, "hash1");
     expect(entryRes?.status).toBe(200);
 
     const cadReq = new Request("http://localhost:3000/api/cadastros", {
       method: "POST",
-      headers: { "content-type": "application/json", host: "localhost:3000", origin: "http://localhost:3000" },
+      headers: {
+        "content-type": "application/json",
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+      },
       body: JSON.stringify(VALID_CADASTRO),
     });
     const cadRes = await handleApiRequest(cadReq, "hash1");
@@ -119,7 +132,11 @@ describe("Blindagem, Entradas/Saídas, API e Bot Telegram", () => {
 
     const exitReq = new Request("http://localhost:3000/api/telemetry/exit", {
       method: "POST",
-      headers: { "content-type": "application/json", host: "localhost:3000", origin: "http://localhost:3000" },
+      headers: {
+        "content-type": "application/json",
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+      },
       body: JSON.stringify({ sessionId: "sess-1", duracaoSegundos: 45, converteu: true }),
     });
     await handleApiRequest(exitReq, "hash1");
@@ -156,14 +173,21 @@ describe("Blindagem, Entradas/Saídas, API e Bot Telegram", () => {
     const cfgView = buildEtapa3ConfigView();
     expect(cfgView.text).toContain("Enviar para WhatsApp");
 
-    const pubRes = await handleApiRequest(new Request("http://localhost:3000/api/config/public"), "hash-cfg");
+    const pubRes = await handleApiRequest(
+      new Request("http://localhost:3000/api/config/public"),
+      "hash-cfg",
+    );
     const pubJson = (await pubRes!.json()) as { etapa3Modo: string; whatsappConfigurado: boolean };
     expect(pubJson.etapa3Modo).toBe("whatsapp");
     expect(pubJson.whatsappConfigurado).toBe(true);
 
     const cadReq = new Request("http://localhost:3000/api/cadastros", {
       method: "POST",
-      headers: { "content-type": "application/json", host: "localhost:3000", origin: "http://localhost:3000" },
+      headers: {
+        "content-type": "application/json",
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+      },
       body: JSON.stringify(VALID_CADASTRO),
     });
     const cadRes = await handleApiRequest(cadReq, "hash-cfg");
@@ -187,12 +211,22 @@ describe("Blindagem, Entradas/Saídas, API e Bot Telegram", () => {
     const brandView = buildBrandView();
     expect(brandView.text).toContain("APARÊNCIA, IA & PREVIEW REAL");
 
-    const logoRes = await handleApiRequest(new Request("http://localhost:3000/api/brand/logo"), "hash-b");
+    const logoRes = await handleApiRequest(
+      new Request("http://localhost:3000/api/brand/logo"),
+      "hash-b",
+    );
     expect(logoRes?.status).toBe(200);
     expect(logoRes?.headers.get("content-type")).toBe("image/png");
 
-    const pubRes = await handleApiRequest(new Request("http://localhost:3000/api/config/public"), "hash-b");
-    const pubJson = (await pubRes!.json()) as { siteTitle: string; hasCustomLogo: boolean; hasCustomFavicon: boolean };
+    const pubRes = await handleApiRequest(
+      new Request("http://localhost:3000/api/config/public"),
+      "hash-b",
+    );
+    const pubJson = (await pubRes!.json()) as {
+      siteTitle: string;
+      hasCustomLogo: boolean;
+      hasCustomFavicon: boolean;
+    };
     expect(pubJson.siteTitle).toBe(ai.title);
     expect(pubJson.hasCustomLogo).toBe(true);
     expect(pubJson.hasCustomFavicon).toBe(true);

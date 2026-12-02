@@ -56,7 +56,8 @@ export interface VisitaRecord {
 
 export interface SecurityEvent {
   id: string;
-  tipo: "rate_limit" | "scanner_bot" | "path_probe" | "auth_fail" | "csrf_origin" | "devtools_client";
+  tipo:
+    "rate_limit" | "scanner_bot" | "path_probe" | "auth_fail" | "csrf_origin" | "devtools_client";
   severidade: "baixa" | "media" | "alta" | "critica";
   ipHash: string;
   rota: string;
@@ -93,7 +94,8 @@ function defaultConfig(): SystemConfig {
     etapa3Modo: "agente_contato",
     whatsappNumero: "",
     siteTitle: "Ponto Parceiro — Seja uma agência de entregas",
-    siteDescription: "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
+    siteDescription:
+      "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
     logoFile: "",
     faviconFile: "",
     atualizadoEm: new Date().toISOString(),
@@ -127,11 +129,22 @@ function loadState(): DatabaseState {
           ? {
               ...defaultConfig(),
               etapa3Modo: parsed.config.etapa3Modo === "whatsapp" ? "whatsapp" : "agente_contato",
-              whatsappNumero: typeof parsed.config.whatsappNumero === "string" ? parsed.config.whatsappNumero : "",
-              ...(typeof parsed.config.siteTitle === "string" && parsed.config.siteTitle ? { siteTitle: parsed.config.siteTitle } : {}),
-              ...(typeof parsed.config.siteDescription === "string" && parsed.config.siteDescription ? { siteDescription: parsed.config.siteDescription } : {}),
-              ...(typeof parsed.config.logoFile === "string" ? { logoFile: parsed.config.logoFile } : {}),
-              ...(typeof parsed.config.faviconFile === "string" ? { faviconFile: parsed.config.faviconFile } : {}),
+              whatsappNumero:
+                typeof parsed.config.whatsappNumero === "string"
+                  ? parsed.config.whatsappNumero
+                  : "",
+              ...(typeof parsed.config.siteTitle === "string" && parsed.config.siteTitle
+                ? { siteTitle: parsed.config.siteTitle }
+                : {}),
+              ...(typeof parsed.config.siteDescription === "string" && parsed.config.siteDescription
+                ? { siteDescription: parsed.config.siteDescription }
+                : {}),
+              ...(typeof parsed.config.logoFile === "string"
+                ? { logoFile: parsed.config.logoFile }
+                : {}),
+              ...(typeof parsed.config.faviconFile === "string"
+                ? { faviconFile: parsed.config.faviconFile }
+                : {}),
               atualizadoEm: parsed.config.atualizadoEm ?? new Date().toISOString(),
             }
           : defaultConfig(),
@@ -437,9 +450,7 @@ export function getDailySummary(dateStr?: string): DailySummary {
   };
 }
 
-export function recordSecurityEvent(
-  event: Omit<SecurityEvent, "id" | "em">,
-): SecurityEvent {
+export function recordSecurityEvent(event: Omit<SecurityEvent, "id" | "em">): SecurityEvent {
   const state = loadState();
   const entry: SecurityEvent = {
     ...event,
@@ -485,10 +496,16 @@ export function updateSystemConfig(
   const state = loadState();
   const next: SystemConfig = {
     etapa3Modo: patch.etapa3Modo ?? state.config.etapa3Modo,
-    whatsappNumero: patch.whatsappNumero !== undefined ? soDigitos(patch.whatsappNumero) : state.config.whatsappNumero,
-    siteTitle: patch.siteTitle !== undefined ? patch.siteTitle.trim().slice(0, 120) : state.config.siteTitle,
+    whatsappNumero:
+      patch.whatsappNumero !== undefined
+        ? soDigitos(patch.whatsappNumero)
+        : state.config.whatsappNumero,
+    siteTitle:
+      patch.siteTitle !== undefined ? patch.siteTitle.trim().slice(0, 120) : state.config.siteTitle,
     siteDescription:
-      patch.siteDescription !== undefined ? patch.siteDescription.trim().slice(0, 220) : state.config.siteDescription,
+      patch.siteDescription !== undefined
+        ? patch.siteDescription.trim().slice(0, 220)
+        : state.config.siteDescription,
     logoFile: patch.logoFile !== undefined ? patch.logoFile : state.config.logoFile,
     faviconFile: patch.faviconFile !== undefined ? patch.faviconFile : state.config.faviconFile,
     atualizadoEm: new Date().toISOString(),
@@ -501,7 +518,9 @@ export function updateSystemConfig(
 export function buildWhatsAppRedirectUrl(c: CadastroRecord): string | null {
   const cfg = getSystemConfig();
   if (cfg.etapa3Modo !== "whatsapp" || !cfg.whatsappNumero) return null;
-  const digits = cfg.whatsappNumero.startsWith("55") ? cfg.whatsappNumero : `55${cfg.whatsappNumero}`;
+  const digits = cfg.whatsappNumero.startsWith("55")
+    ? cfg.whatsappNumero
+    : `55${cfg.whatsappNumero}`;
   const msg = [
     `Olá! Acabei de concluir o cadastro de Ponto Parceiro.`,
     `Protocolo: ${c.protocolo}`,

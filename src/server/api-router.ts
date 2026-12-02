@@ -136,7 +136,11 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
 
     const cfg = getSystemConfig();
     const whatsappUrl = buildWhatsAppRedirectUrl(record);
-    const effectiveMode = whatsappUrl ? "whatsapp" : cfg.etapa3Modo === "whatsapp" ? "agente_contato" : cfg.etapa3Modo;
+    const effectiveMode = whatsappUrl
+      ? "whatsapp"
+      : cfg.etapa3Modo === "whatsapp"
+        ? "agente_contato"
+        : cfg.etapa3Modo;
 
     return json(
       {

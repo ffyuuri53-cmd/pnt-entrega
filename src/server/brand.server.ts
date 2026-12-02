@@ -59,19 +59,23 @@ export function readBrandAsset(kind: "logo" | "favicon"): { bytes: Buffer; mime:
 const AI_COPY_SUGGESTIONS = [
   {
     title: "Ponto Parceiro — Ganhe por cada pacote na sua loja",
-    description: "Transforme seu comércio em ponto de coleta oficial no bairro. Cadastro rápido pelo celular em 3 passos.",
+    description:
+      "Transforme seu comércio em ponto de coleta oficial no bairro. Cadastro rápido pelo celular em 3 passos.",
   },
   {
     title: "Seja um Ponto de Coleta Oficial — Mais movimento na sua loja",
-    description: "Receba e entregue pacotes no balcão, aumente o fluxo de clientes e tenha renda extra todo mês.",
+    description:
+      "Receba e entregue pacotes no balcão, aumente o fluxo de clientes e tenha renda extra todo mês.",
   },
   {
     title: "Ponto Parceiro Express — Cadastre sua loja pelo celular",
-    description: "Operação simples, padrão amarelo de entregas e acompanhamento completo. Faça seu pré-cadastro agora.",
+    description:
+      "Operação simples, padrão amarelo de entregas e acompanhamento completo. Faça seu pré-cadastro agora.",
   },
   {
     title: "Agência de Entregas no seu Bairro — Ponto Parceiro",
-    description: "Atraia compradores todos os dias guardando e entregando pacotes com segurança e agilidade.",
+    description:
+      "Atraia compradores todos os dias guardando e entregando pacotes com segurança e agilidade.",
   },
 ];
 
