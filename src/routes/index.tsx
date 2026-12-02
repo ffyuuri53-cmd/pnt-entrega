@@ -110,32 +110,42 @@ function Index() {
   });
 
   useEffect(() => {
-    fetch("/api/config/public")
-      .then((r) => r.json() as Promise<Partial<PublicBrandConfig>>)
-      .then((cfg) => {
-        setBrand((prev) => ({
-          siteTitle: cfg.siteTitle || prev.siteTitle,
-          siteDescription: cfg.siteDescription || prev.siteDescription,
-          hasCustomLogo: Boolean(cfg.hasCustomLogo),
-          hasCustomFavicon: Boolean(cfg.hasCustomFavicon),
-          atualizadoEm: cfg.atualizadoEm || prev.atualizadoEm,
-        }));
-        if (cfg.siteTitle) document.title = cfg.siteTitle;
-        if (cfg.themeId) applyBrandTheme(cfg.themeId);
-        if (cfg.siteDescription) {
-          const meta = document.querySelector('meta[name="description"]');
-          if (meta) meta.setAttribute("content", cfg.siteDescription);
-        }
-        if (cfg.hasCustomFavicon) {
-          const icon = document.querySelector('link[rel="icon"]');
-          if (icon)
-            icon.setAttribute(
-              "href",
-              `/api/brand/favicon?v=${encodeURIComponent(cfg.atualizadoEm ?? "1")}`,
-            );
-        }
-      })
-      .catch(() => {});
+    const syncPublicConfig = () => {
+      fetch("/api/config/public")
+        .then((r) => r.json() as Promise<Partial<PublicBrandConfig>>)
+        .then((cfg) => {
+          setBrand((prev) => ({
+            siteTitle: cfg.siteTitle || prev.siteTitle,
+            siteDescription: cfg.siteDescription || prev.siteDescription,
+            hasCustomLogo: Boolean(cfg.hasCustomLogo),
+            hasCustomFavicon: Boolean(cfg.hasCustomFavicon),
+            atualizadoEm: cfg.atualizadoEm || prev.atualizadoEm,
+          }));
+          if (cfg.siteTitle) document.title = cfg.siteTitle;
+          if (cfg.themeId) applyBrandTheme(cfg.themeId);
+          if (cfg.siteDescription) {
+            const meta = document.querySelector('meta[name="description"]');
+            if (meta) meta.setAttribute("content", cfg.siteDescription);
+          }
+          if (cfg.hasCustomFavicon) {
+            const icon = document.querySelector('link[rel="icon"]');
+            if (icon)
+              icon.setAttribute(
+                "href",
+                `/api/brand/favicon?v=${encodeURIComponent(cfg.atualizadoEm ?? "1")}`,
+              );
+          }
+        })
+        .catch(() => {});
+    };
+
+    syncPublicConfig();
+    window.addEventListener("focus", syncPublicConfig);
+    const timer = setInterval(syncPublicConfig, 30_000);
+    return () => {
+      window.removeEventListener("focus", syncPublicConfig);
+      clearInterval(timer);
+    };
   }, []);
 
   return (

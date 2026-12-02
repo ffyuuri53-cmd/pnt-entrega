@@ -16,6 +16,31 @@ function getOrCreateSessionId(): string {
   return id;
 }
 
+export function getTelemetrySessionId(): string {
+  return getOrCreateSessionId();
+}
+
+export function syncCadastroDraft(draft: {
+  etapa: number;
+  lead_nome?: string;
+  lead_telefone?: string;
+  lead_email?: string;
+  loja_nome?: string;
+  loja_cidade?: string;
+  loja_uf?: string;
+  lead_interesse?: string;
+}): void {
+  if (typeof window === "undefined") return;
+  const sessionId = getOrCreateSessionId();
+  if (!sessionId) return;
+  fetch("/api/telemetry/draft", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ sessionId, ...draft }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export function markTelemetryConverted(): void {
   if (typeof window === "undefined") return;
   window.sessionStorage.setItem(CONVERTED_KEY, "1");

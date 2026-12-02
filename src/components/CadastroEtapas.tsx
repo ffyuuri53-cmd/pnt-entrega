@@ -27,7 +27,12 @@ import {
   telefoneValido,
   UFS,
 } from "@/lib/validacoes";
-import { markTelemetryConverted, trackPixelClick } from "@/lib/client-shield";
+import {
+  getTelemetrySessionId,
+  markTelemetryConverted,
+  syncCadastroDraft,
+  trackPixelClick,
+} from "@/lib/client-shield";
 
 type Dados = Record<string, string | boolean>;
 const DRAFT_KEY = "pp_cadastro_draft_v1";
@@ -137,6 +142,24 @@ export function CadastroEtapas() {
     } catch {
       // ignora erro de quota
     }
+    const nome = typeof dados["lead_nome"] === "string" ? dados["lead_nome"] : "";
+    const tel = typeof dados["lead_telefone"] === "string" ? dados["lead_telefone"] : "";
+    const loja = typeof dados["loja_nome"] === "string" ? dados["loja_nome"] : "";
+    if (!nome && !tel && !loja) return;
+
+    const timer = setTimeout(() => {
+      syncCadastroDraft({
+        etapa,
+        lead_nome: nome,
+        lead_telefone: tel,
+        lead_email: typeof dados["lead_email"] === "string" ? dados["lead_email"] : "",
+        loja_nome: loja,
+        loja_cidade: typeof dados["loja_cidade"] === "string" ? dados["loja_cidade"] : "",
+        loja_uf: typeof dados["loja_uf"] === "string" ? dados["loja_uf"] : "",
+        lead_interesse: typeof dados["lead_interesse"] === "string" ? dados["lead_interesse"] : "",
+      });
+    }, 1000);
+    return () => clearTimeout(timer);
   }, [etapa, dados, protocolo]);
 
   const set = (k: string, v: string | boolean) => {
@@ -237,7 +260,7 @@ export function CadastroEtapas() {
       const res = await fetch("/api/cadastros", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(buildPayload()),
+        body: JSON.stringify({ ...buildPayload(), sessionId: getTelemetrySessionId() }),
       });
       const body = (await res.json()) as {
         ok?: boolean;

@@ -15,6 +15,7 @@ import {
   getSecurityStats,
   getSystemConfig,
   listAccessKeys,
+  listActiveDrafts,
   listCadastros,
   listRecentVisitas,
   recordSecurityEvent,
@@ -130,6 +131,7 @@ export async function handleAdminApiRequest(
       summary: getDailySummary(),
       security: getSecurityStats(20),
       visitas: listRecentVisitas(15),
+      drafts: listActiveDrafts(20),
       config: getSystemConfig(),
     });
   }

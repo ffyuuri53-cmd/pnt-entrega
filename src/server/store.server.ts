@@ -57,6 +57,20 @@ export interface VisitaRecord {
   converteu: boolean;
 }
 
+export interface DraftLeadRecord {
+  sessionId: string;
+  etapa: number;
+  lead_nome: string;
+  lead_telefone: string;
+  lead_email: string;
+  loja_nome: string;
+  loja_cidade: string;
+  loja_uf: string;
+  lead_interesse: string;
+  ipHash: string;
+  atualizadoEm: string;
+}
+
 export type ClickEventType =
   | "cta_header"
   | "cta_hero"
@@ -115,6 +129,7 @@ export interface AccessKeyRecord {
 interface DatabaseState {
   cadastros: CadastroRecord[];
   visitas: VisitaRecord[];
+  drafts: DraftLeadRecord[];
   clicks: ClickEvent[];
   segurancaLogs: SecurityEvent[];
   resumosEnviados: string[];
@@ -145,6 +160,7 @@ function emptyState(): DatabaseState {
   return {
     cadastros: [],
     visitas: [],
+    drafts: [],
     clicks: [],
     segurancaLogs: [],
     resumosEnviados: [],
@@ -188,6 +204,7 @@ function loadState(): DatabaseState {
       cachedState = {
         cadastros: Array.isArray(parsed.cadastros) ? parsed.cadastros : [],
         visitas: Array.isArray(parsed.visitas) ? parsed.visitas : [],
+        drafts: Array.isArray(parsed.drafts) ? parsed.drafts : [],
         clicks: Array.isArray(parsed.clicks) ? parsed.clicks : [],
         segurancaLogs: Array.isArray(parsed.segurancaLogs) ? parsed.segurancaLogs : [],
         resumosEnviados: Array.isArray(parsed.resumosEnviados) ? parsed.resumosEnviados : [],
@@ -476,6 +493,40 @@ export function recordExit(params: {
 export function listRecentVisitas(limit = 20): VisitaRecord[] {
   const state = loadState();
   return state.visitas.slice(0, limit);
+}
+
+export function upsertDraftLead(draft: Omit<DraftLeadRecord, "atualizadoEm">): DraftLeadRecord {
+  const state = loadState();
+  const now = new Date().toISOString();
+  const entry: DraftLeadRecord = { ...draft, atualizadoEm: now };
+  const idx = state.drafts.findIndex((d) => d.sessionId === draft.sessionId);
+  if (idx !== -1) {
+    state.drafts[idx] = entry;
+  } else {
+    state.drafts.unshift(entry);
+  }
+  const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+  state.drafts = state.drafts
+    .filter((d) => new Date(d.atualizadoEm).getTime() >= cutoff)
+    .slice(0, 100);
+  saveState(state);
+  return entry;
+}
+
+export function removeDraftLead(sessionId: string): void {
+  if (!sessionId) return;
+  const state = loadState();
+  const next = state.drafts.filter((d) => d.sessionId !== sessionId);
+  if (next.length !== state.drafts.length) {
+    state.drafts = next;
+    saveState(state);
+  }
+}
+
+export function listActiveDrafts(limit = 20): DraftLeadRecord[] {
+  const state = loadState();
+  const cutoff = Date.now() - 30 * 60 * 1000;
+  return state.drafts.filter((d) => new Date(d.atualizadoEm).getTime() >= cutoff).slice(0, limit);
 }
 
 export function recordClickEvent(params: {

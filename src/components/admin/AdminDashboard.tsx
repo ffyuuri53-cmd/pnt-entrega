@@ -88,6 +88,18 @@ interface OverviewResponse {
     entradaEm: string;
     saidaEm: string | null;
   }>;
+  drafts?: Array<{
+    sessionId: string;
+    etapa: number;
+    lead_nome: string;
+    lead_telefone: string;
+    lead_email: string;
+    loja_nome: string;
+    loja_cidade: string;
+    loja_uf: string;
+    lead_interesse: string;
+    atualizadoEm: string;
+  }>;
   config: {
     siteTitle: string;
     siteDescription: string;
@@ -306,7 +318,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     void refreshAll();
     const timer = setInterval(() => {
       void Promise.all([loadOverview(), loadCadastros()]);
-    }, 15_000);
+    }, 8_000);
     return () => clearInterval(timer);
   }, [loadCadastros, loadOverview, refreshAll]);
 
@@ -731,6 +743,92 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                     ))
                   )}
                 </div>
+              </div>
+            </div>
+
+            <div className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold">Cadastros em Andamento (Tempo Real)</h2>
+                <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-bold text-sky-500">
+                  {overview.drafts?.length ?? 0} preenchendo
+                </span>
+              </div>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {!overview.drafts || overview.drafts.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum lead preenchendo etapas no momento.
+                  </p>
+                ) : (
+                  overview.drafts.map((d) => (
+                    <div
+                      key={d.sessionId}
+                      className="rounded-xl border border-border/70 bg-muted/35 p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold">{d.lead_nome || "Lead em digitação"}</span>
+                        <span className="rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-bold">
+                          Etapa {d.etapa + 1}/3
+                        </span>
+                      </div>
+                      {d.loja_nome && (
+                        <div className="mt-1 font-medium text-foreground/85">{d.loja_nome}</div>
+                      )}
+                      <div className="mt-1 text-[11px] text-muted-foreground">
+                        {[d.lead_telefone, d.loja_cidade ? `${d.loja_cidade}/${d.loja_uf}` : ""]
+                          .filter(Boolean)
+                          .join(" · ") || "Aguardando dados..."}
+                      </div>
+                      <div className="mt-1 text-[10px] text-muted-foreground">
+                        Atualizado às {new Date(d.atualizadoEm).toLocaleTimeString("pt-BR")}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold">
+                  Cadastros em Andamento (Tempo Real)
+                </h2>
+                <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-bold text-sky-500">
+                  {overview.drafts?.length ?? 0} preenchendo
+                </span>
+              </div>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {!overview.drafts || overview.drafts.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum lead preenchendo etapas no momento.
+                  </p>
+                ) : (
+                  overview.drafts.map((d) => (
+                    <div
+                      key={d.sessionId}
+                      className="rounded-xl border border-border/70 bg-muted/35 p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold">
+                          {d.lead_nome || "Lead em digitação"}
+                        </span>
+                        <span className="rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-bold">
+                          Etapa {d.etapa + 1}/3
+                        </span>
+                      </div>
+                      {d.loja_nome && (
+                        <div className="mt-1 font-medium text-foreground/85">{d.loja_nome}</div>
+                      )}
+                      <div className="mt-1 text-[11px] text-muted-foreground">
+                        {[d.lead_telefone, d.loja_cidade ? `${d.loja_cidade}/${d.loja_uf}` : ""]
+                          .filter(Boolean)
+                          .join(" · ") || "Aguardando dados..."}
+                      </div>
+                      <div className="mt-1 text-[10px] text-muted-foreground">
+                        Atualizado às {new Date(d.atualizadoEm).toLocaleTimeString("pt-BR")}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>

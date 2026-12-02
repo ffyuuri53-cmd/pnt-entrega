@@ -9,6 +9,8 @@ import {
   recordEntry,
   recordExit,
   recordSecurityEvent,
+  removeDraftLead,
+  upsertDraftLead,
   type ClickEventType,
 } from "./store.server";
 import { readBrandAsset } from "./brand.server";
@@ -151,6 +153,9 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
     const intendedMode =
       cfg.etapa3Modo === "whatsapp" && Boolean(cfg.whatsappNumero) ? "whatsapp" : "agente_contato";
     const record = createCadastro(parsed.data, ipHash, intendedMode);
+    if (typeof body["sessionId"] === "string" && body["sessionId"]) {
+      removeDraftLead(body["sessionId"].slice(0, 64));
+    }
     void notifyNewCadastro(record);
 
     const whatsappUrl = buildWhatsAppRedirectUrl(record);
@@ -233,6 +238,35 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
       sessionId: String(body.sessionId ?? "anon"),
       rota: String(body.rota ?? "/"),
       device: String(body.device ?? "desktop"),
+    });
+    return json({ ok: true });
+  }
+
+  if (path === "/api/telemetry/draft" && method === "POST") {
+    const body = await readJsonBody<{
+      sessionId?: string;
+      etapa?: number;
+      lead_nome?: string;
+      lead_telefone?: string;
+      lead_email?: string;
+      loja_nome?: string;
+      loja_cidade?: string;
+      loja_uf?: string;
+      lead_interesse?: string;
+    }>(request, 8 * 1024);
+    if (!body?.sessionId) return json({ ok: false }, 400);
+
+    upsertDraftLead({
+      sessionId: String(body.sessionId).slice(0, 64),
+      etapa: typeof body.etapa === "number" ? Math.max(0, Math.min(2, body.etapa)) : 0,
+      lead_nome: String(body.lead_nome ?? "").slice(0, 80),
+      lead_telefone: String(body.lead_telefone ?? "").slice(0, 30),
+      lead_email: String(body.lead_email ?? "").slice(0, 120),
+      loja_nome: String(body.loja_nome ?? "").slice(0, 100),
+      loja_cidade: String(body.loja_cidade ?? "").slice(0, 80),
+      loja_uf: String(body.loja_uf ?? "").slice(0, 2),
+      lead_interesse: String(body.lead_interesse ?? "").slice(0, 30),
+      ipHash,
     });
     return json({ ok: true });
   }
