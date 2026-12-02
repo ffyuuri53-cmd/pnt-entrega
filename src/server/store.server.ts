@@ -93,11 +93,11 @@ function defaultConfig(): SystemConfig {
   return {
     etapa3Modo: "agente_contato",
     whatsappNumero: "",
-    siteTitle: "Ponto Parceiro — Seja uma agência de entregas",
+    siteTitle: "Ponto de Coleta — Atendimento Online e Suporte",
     siteDescription:
-      "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
-    logoFile: "",
-    faviconFile: "",
+      "Central de atendimento online, suporte dedicado e cadastro rápido para Pontos de Coleta parceiros.",
+    logoFile: "logo.png",
+    faviconFile: "favicon.png",
     atualizadoEm: new Date().toISOString(),
   };
 }

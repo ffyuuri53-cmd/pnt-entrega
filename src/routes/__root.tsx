@@ -77,16 +77,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Ponto Parceiro — Cadastro de agências" },
+      { title: "Ponto de Coleta — Atendimento Online e Suporte" },
       {
         name: "description",
-        content: "Cadastre sua loja como ponto parceiro de entregas em poucas etapas.",
+        content:
+          "Central de atendimento online, suporte dedicado e cadastro rápido para Pontos de Coleta parceiros.",
       },
-      { name: "author", content: "Ponto Parceiro" },
-      { property: "og:title", content: "Ponto Parceiro" },
+      { name: "author", content: "Ponto de Coleta" },
+      { property: "og:title", content: "Ponto de Coleta — Atendimento Online e Suporte" },
       {
         property: "og:description",
-        content: "Cadastre sua loja como ponto parceiro de entregas em poucas etapas.",
+        content:
+          "Central de atendimento online, suporte dedicado e cadastro rápido para Pontos de Coleta parceiros.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -102,7 +104,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap",
       },
-      { rel: "icon", href: "/api/brand/favicon", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "apple-touch-icon", href: "/favicon.png" },
     ],
   }),
   shellComponent: RootShell,

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   Truck,
@@ -10,9 +10,10 @@ import {
   Store,
   FileText,
   Building2,
-  Package,
   Lock,
   CheckCircle2,
+  MessageSquareMore,
+  Clock,
 } from "lucide-react";
 import { CadastroEtapas } from "@/components/CadastroEtapas";
 import { useAntiInspectShield, useSiteTelemetry } from "@/lib/client-shield";
@@ -20,11 +21,11 @@ import { useAntiInspectShield, useSiteTelemetry } from "@/lib/client-shield";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Ponto Parceiro — Seja uma agência de entregas" },
+      { title: "Ponto de Coleta — Atendimento Online e Suporte" },
       {
         name: "description",
         content:
-          "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
+          "Central de atendimento online, suporte dedicado e cadastro rápido para Pontos de Coleta parceiros.",
       },
     ],
   }),
@@ -40,23 +41,18 @@ interface PublicBrandConfig {
 }
 
 function BrandLogo({ hasCustomLogo, version }: { hasCustomLogo: boolean; version: string }) {
-  if (hasCustomLogo) {
-    return (
-      <img
-        src={`/api/brand/logo?v=${encodeURIComponent(version)}`}
-        alt="Logo Ponto Parceiro"
-        className="h-10 w-auto max-w-[140px] rounded-xl object-contain bg-card p-1"
-      />
-    );
-  }
+  const logoSrc = hasCustomLogo ? `/api/brand/logo?v=${encodeURIComponent(version)}` : "/logo.png";
+
   return (
     <div className="flex items-center gap-2.5">
-      <span className="grid size-10 place-items-center rounded-2xl bg-brand text-brand-foreground shadow-sm">
-        <Package className="size-5" />
-      </span>
+      <img
+        src={logoSrc}
+        alt="Logo Ponto de Coleta"
+        className="h-10 w-auto max-w-[140px] rounded-xl bg-white p-1 object-contain shadow-sm"
+      />
       <div>
-        <span className="block text-sm font-extrabold leading-none">Ponto Parceiro</span>
-        <span className="text-[11px] opacity-75">Coleta & Entregas</span>
+        <span className="block text-sm font-extrabold leading-none">Ponto de Coleta</span>
+        <span className="text-[11px] opacity-75">Atendimento & Suporte</span>
       </div>
     </div>
   );
@@ -67,9 +63,9 @@ function Index() {
   useAntiInspectShield();
 
   const [brand, setBrand] = useState<PublicBrandConfig>({
-    siteTitle: "Ponto Parceiro — Seja uma agência de entregas",
+    siteTitle: "Ponto de Coleta — Atendimento Online e Suporte",
     siteDescription:
-      "Receba e entregue pacotes pela sua loja com padrão profissional. Cadastro rápido em 3 etapas.",
+      "Central de atendimento online, suporte dedicado e cadastro rápido para Pontos de Coleta parceiros.",
     hasCustomLogo: false,
     hasCustomFavicon: false,
     atualizadoEm: "1",
@@ -242,6 +238,41 @@ function Index() {
           </div>
         </section>
 
+        {/* Atendimento Online & Suporte */}
+        <section id="suporte" className="px-4 pb-8">
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-9 place-items-center rounded-xl bg-brand text-brand-foreground">
+                <Headset className="size-5" />
+              </span>
+              <div>
+                <h2 className="text-base font-extrabold">Atendimento Online & Suporte</h2>
+                <p className="text-xs text-muted-foreground">
+                  Canal direto para dúvidas de coleta, operação e credenciamento.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
+              <div className="rounded-xl bg-muted/60 p-3">
+                <div className="flex items-center gap-1.5 font-bold text-foreground">
+                  <Clock className="size-3.5 text-primary" /> Resposta ágil
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Suporte dedicado em horário comercial com protocolo imediato.
+                </p>
+              </div>
+              <div className="rounded-xl bg-muted/60 p-3">
+                <div className="flex items-center gap-1.5 font-bold text-foreground">
+                  <MessageSquareMore className="size-3.5 text-primary" /> Canal Online
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Finalize o cadastro abaixo para falar direto com nossa equipe.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Cadastro */}
         <section id="cadastro" className="bg-ink/5 px-4 py-8">
           <CadastroEtapas />
@@ -256,16 +287,22 @@ function Index() {
             </span>
           </div>
 
-          <nav className="mt-5 flex items-center gap-4 border-y border-ink-foreground/10 py-3 text-xs font-medium opacity-85">
+          <nav className="mt-5 flex flex-wrap items-center gap-4 border-y border-ink-foreground/10 py-3 text-xs font-medium opacity-85">
             <a href="#beneficios" className="hover:text-brand">
               Benefícios
             </a>
             <a href="#requisitos" className="hover:text-brand">
               Requisitos
             </a>
+            <a href="#suporte" className="hover:text-brand">
+              Suporte
+            </a>
             <a href="#cadastro" className="hover:text-brand">
               Cadastro
             </a>
+            <Link to="/admin" className="ml-auto text-brand hover:underline">
+              Painel Admin
+            </Link>
           </nav>
 
           <div className="mt-4 space-y-1.5 text-[11px] leading-relaxed opacity-70">
@@ -275,7 +312,7 @@ function Index() {
             </p>
             <p>Atender aos requisitos não garante a aprovação automática da solicitação.</p>
             <p className="pt-1 font-medium opacity-80">
-              © {new Date().getFullYear()} Ponto Parceiro · Operação Mobile
+              © {new Date().getFullYear()} Ponto de Coleta · Atendimento Online & Suporte
             </p>
           </div>
         </footer>

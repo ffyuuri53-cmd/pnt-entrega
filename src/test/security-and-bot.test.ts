@@ -231,4 +231,48 @@ describe("Blindagem, Entradas/Saídas, API e Bot Telegram", () => {
     expect(pubJson.hasCustomLogo).toBe(true);
     expect(pubJson.hasCustomFavicon).toBe(true);
   });
+
+  it("autentica no painel /api/admin e gerencia cadastros e marca", async () => {
+    const created = createCadastro(VALID_CADASTRO, "hash-admin-test");
+
+    const unauthRes = await handleApiRequest(
+      new Request("http://localhost:3000/api/admin/overview"),
+      "hash-admin-1",
+    );
+    expect(unauthRes?.status).toBe(401);
+
+    const loginRes = await handleApiRequest(
+      new Request("http://localhost:3000/api/admin/login", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          host: "localhost:3000",
+          origin: "http://localhost:3000",
+        },
+        body: JSON.stringify({ accessKey: "chave-super-secreta-teste" }),
+      }),
+      "hash-admin-1",
+    );
+    expect(loginRes?.status).toBe(200);
+    const cookie = loginRes?.headers.get("set-cookie")?.split(";")[0] ?? "";
+    expect(cookie).toContain("pp_admin_session=");
+
+    const patchRes = await handleApiRequest(
+      new Request(`http://localhost:3000/api/admin/cadastros/${created.id}`, {
+        method: "PATCH",
+        headers: {
+          "content-type": "application/json",
+          host: "localhost:3000",
+          origin: "http://localhost:3000",
+          cookie,
+        },
+        body: JSON.stringify({ status: "aprovado", nota: "Aprovado no painel" }),
+      }),
+      "hash-admin-1",
+    );
+    expect(patchRes?.status).toBe(200);
+    const patchJson = (await patchRes!.json()) as { ok: boolean; cadastro: { status: string } };
+    expect(patchJson.ok).toBe(true);
+    expect(patchJson.cadastro.status).toBe("aprovado");
+  });
 });

@@ -1,0 +1,110 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, KeyRound, Lock, ShieldCheck } from "lucide-react";
+
+interface AdminLoginProps {
+  onSuccess: () => void;
+}
+
+export function AdminLogin({ onSuccess }: AdminLoginProps) {
+  const [accessKey, setAccessKey] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!accessKey.trim()) {
+      setError("Informe a chave de acesso administrativa.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ accessKey: accessKey.trim() }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setError(data.error ?? "Não foi possível autenticar.");
+        return;
+      }
+      onSuccess();
+    } catch {
+      setError("Falha de comunicação com o servidor.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-ink px-4 py-10 text-ink-foreground">
+      <div className="w-full max-w-md rounded-3xl border border-ink-foreground/15 bg-card p-6 text-foreground shadow-2xl">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo.png"
+              alt="Logo Ponto de Coleta"
+              className="h-10 w-auto rounded-xl bg-white p-1 object-contain shadow-sm"
+            />
+            <div>
+              <h1 className="text-base font-extrabold leading-tight">Painel Admin</h1>
+              <p className="text-xs text-muted-foreground">Ponto de Coleta · Gestão & Suporte</p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <ShieldCheck className="size-3.5" /> Protegido
+          </span>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div>
+            <label
+              htmlFor="admin-key"
+              className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted-foreground"
+            >
+              Chave de Acesso (ADMIN_ACCESS_KEY)
+            </label>
+            <div className="relative">
+              <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                id="admin-key"
+                type="password"
+                autoComplete="current-password"
+                value={accessKey}
+                onChange={(e) => setAccessKey(e.target.value)}
+                placeholder="Digite sua chave de acesso"
+                className="w-full rounded-xl border border-input bg-background py-2.5 pl-9 pr-3 text-sm outline-none ring-brand/40 transition focus:border-primary focus:ring-2"
+              />
+            </div>
+          </div>
+
+          {error && (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-extrabold text-brand-foreground shadow-md transition hover:opacity-95 disabled:opacity-60"
+          >
+            <Lock className="size-4" />
+            {loading ? "Validando acesso..." : "Entrar no Painel Admin"}
+          </button>
+        </form>
+
+        <div className="mt-5 border-t border-border pt-4 text-center">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" /> Voltar para o site público
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

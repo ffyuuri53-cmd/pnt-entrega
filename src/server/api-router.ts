@@ -10,6 +10,7 @@ import {
   recordSecurityEvent,
 } from "./store.server";
 import { readBrandAsset } from "./brand.server";
+import { handleAdminApiRequest } from "./admin-api.server";
 import {
   handleTelegramUpdate,
   notifyNewCadastro,
@@ -76,7 +77,7 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
   if (path === "/api/brand/favicon" && method === "GET") {
     const asset = readBrandAsset("favicon");
     if (!asset) {
-      return Response.redirect(new URL("/favicon.ico", url.origin), 302);
+      return Response.redirect(new URL("/favicon.png", url.origin), 302);
     }
     return new Response(new Uint8Array(asset.bytes), {
       status: 200,
@@ -114,6 +115,9 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
     void notifySecurityAlert(ev);
     return json({ ok: false, error: "Origem não autorizada." }, 403);
   }
+
+  const adminRes = await handleAdminApiRequest(request, ipHash, path, method);
+  if (adminRes) return adminRes;
 
   if (path === "/api/cadastros" && method === "POST") {
     const body = await readJsonBody<Record<string, unknown>>(request);
