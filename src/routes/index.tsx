@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   MessageSquareMore,
   Clock,
+  ChevronDown,
 } from "lucide-react";
 import { CadastroEtapas } from "@/components/CadastroEtapas";
 import { trackPixelClick, useAntiInspectShield, useSiteTelemetry } from "@/lib/client-shield";
@@ -42,7 +43,34 @@ interface PublicBrandConfig {
   atualizadoEm: string;
 }
 
-function BrandLogo({ hasCustomLogo, version }: { hasCustomLogo: boolean; version: string }) {
+const FAQ_ITEMS = [
+  {
+    q: "Como funciona um Ponto de Coleta na minha loja?",
+    a: "Você recebe pacotes de compradores e transportadoras parceiras no balcão da sua loja, armazena em espaço organizado e registra entregas e retiradas rapidamente pelo celular.",
+  },
+  {
+    q: "Preciso pagar alguma taxa ou investir em equipamentos?",
+    a: "Não há taxa de adesão. Você precisa apenas de uma loja física no térreo, CNPJ ativo, espaço para guardar os pacotes e um celular com internet.",
+  },
+  {
+    q: "Como funciona o atendimento online e suporte ao parceiro?",
+    a: "Após concluir o pré-cadastro em 3 etapas, nossa equipe entra em contato diretamente pelo WhatsApp ou telefone com protocolo imediato e suporte dedicado.",
+  },
+  {
+    q: "Em quanto tempo meu ponto começa a operar após o cadastro?",
+    a: "Nossa equipe analisa os dados da loja e entra em contato em horário comercial para concluir o credenciamento e liberar o acesso ao sistema.",
+  },
+] as const;
+
+function BrandLogo({
+  hasCustomLogo,
+  version,
+  darkText = false,
+}: {
+  hasCustomLogo: boolean;
+  version: string;
+  darkText?: boolean;
+}) {
   const logoSrc = hasCustomLogo ? `/api/brand/logo?v=${encodeURIComponent(version)}` : "/logo.png";
 
   return (
@@ -55,11 +83,13 @@ function BrandLogo({ hasCustomLogo, version }: { hasCustomLogo: boolean; version
             e.currentTarget.src = "/logo.png";
           }
         }}
-        className="h-10 w-10 shrink-0 rounded-xl bg-white p-1 object-contain shadow-sm"
+        className="h-9 w-9 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm"
       />
-      <div>
-        <span className="block text-sm font-extrabold leading-none">Ponto de Coleta</span>
-        <span className="text-[11px] opacity-75">Atendimento & Suporte</span>
+      <div className={darkText ? "text-brand-foreground" : ""}>
+        <span className="block text-sm font-extrabold leading-none tracking-tight">
+          Ponto de Coleta
+        </span>
+        <span className="text-[11px] opacity-80">Atendimento & Suporte</span>
       </div>
     </div>
   );
@@ -69,6 +99,7 @@ function Index() {
   useSiteTelemetry("/");
   useAntiInspectShield();
 
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [brand, setBrand] = useState<PublicBrandConfig>({
     siteTitle: "Ponto de Coleta — Atendimento Online e Suporte",
     siteDescription:
@@ -108,219 +139,363 @@ function Index() {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-ink/95 sm:py-6">
-      {/* Shell exclusivo para experiência mobile */}
-      <main className="mx-auto min-h-dvh w-full max-w-[430px] select-none overflow-hidden bg-background font-sans text-foreground shadow-2xl sm:min-h-0 sm:rounded-[2rem] sm:border sm:border-border">
-        {/* Hero Mobile */}
-        <section className="relative overflow-hidden bg-ink px-5 pb-8 pt-5 text-ink-foreground">
-          <div className="absolute -right-16 -top-16 size-56 rounded-full bg-brand/20 blur-3xl" />
-
-          <header className="relative flex items-center justify-between">
-            <BrandLogo hasCustomLogo={brand.hasCustomLogo} version={brand.atualizadoEm} />
-            <a
-              href="#cadastro"
-              onClick={() => trackPixelClick("cta_header")}
-              className="rounded-xl bg-brand px-3.5 py-2 text-xs font-bold text-brand-foreground shadow-sm"
-            >
-              Cadastrar
+    <div className="min-h-dvh bg-background font-sans text-foreground antialiased">
+      {/* Barra superior signature amarela */}
+      <header className="sticky top-0 z-30 border-b border-black/10 bg-brand text-brand-foreground shadow-xs">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+          <BrandLogo hasCustomLogo={brand.hasCustomLogo} version={brand.atualizadoEm} darkText />
+          <nav className="hidden items-center gap-5 text-xs font-semibold sm:flex">
+            <a href="#como-funciona" className="opacity-85 transition hover:opacity-100">
+              Como funciona
             </a>
-          </header>
+            <a href="#beneficios" className="opacity-85 transition hover:opacity-100">
+              Benefícios
+            </a>
+            <a href="#duvidas" className="opacity-85 transition hover:opacity-100">
+              Dúvidas
+            </a>
+            <a href="#suporte" className="opacity-85 transition hover:opacity-100">
+              Suporte
+            </a>
+          </nav>
+          <a
+            href="#cadastro"
+            onClick={() => trackPixelClick("cta_header")}
+            className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm transition hover:opacity-95"
+          >
+            Cadastrar
+          </a>
+        </div>
+      </header>
 
-          <div className="relative mt-7">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/15 px-3 py-1 text-[11px] font-semibold text-brand">
-              <Smartphone className="size-3" /> Exclusivo Mobile · 3 etapas
-            </span>
-            <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight">
-              {brand.siteTitle}
-            </h1>
-            <p className="mt-2.5 text-sm leading-relaxed opacity-85">{brand.siteDescription}</p>
+      <main>
+        {/* Hero fotográfico estilo editorial com scrim */}
+        <section className="relative overflow-hidden bg-ink text-white">
+          <img
+            src={`/api/brand/hero?v=${encodeURIComponent(brand.atualizadoEm)}`}
+            alt="Atendente de ponto de coleta recebendo e entregando pacotes"
+            onError={(e) => {
+              if (!e.currentTarget.src.endsWith("/images/hero-ponto-coleta.jpg")) {
+                e.currentTarget.src = "/images/hero-ponto-coleta.jpg";
+              }
+            }}
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/25" />
+
+          <div className="relative mx-auto max-w-5xl px-5 py-14 sm:py-20">
+            <div className="max-w-xl">
+              <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-brand">
+                Pontos de Coleta · Atendimento Online
+              </span>
+              <h1 className="mt-2.5 text-3xl font-extrabold leading-[1.15] tracking-tight sm:text-4xl">
+                {brand.siteTitle}
+              </h1>
+              <p className="mt-3 text-sm leading-relaxed text-white/85 sm:text-base">
+                {brand.siteDescription}
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href="#cadastro"
+                  onClick={() => trackPixelClick("cta_hero")}
+                  className="inline-flex items-center justify-center rounded-lg bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-lg transition hover:opacity-95 active:scale-[0.98]"
+                >
+                  Quero ser um Ponto Parceiro
+                </a>
+                <a
+                  href="#suporte"
+                  className="inline-flex items-center justify-center rounded-lg border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/20"
+                >
+                  Falar com suporte
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Seção editorial com ilustração (referência imagem 1 e 2) */}
+        <section id="como-funciona" className="bg-background py-14 sm:py-16">
+          <div className="mx-auto grid max-w-5xl items-center gap-8 px-5 md:grid-cols-2">
+            <div className="flex justify-center">
+              <img
+                src="/images/agencia-ilustracao.png"
+                alt="Ilustração de loja parceira com atendente e pacotes"
+                className="w-full max-w-[360px] object-contain"
+              />
+            </div>
+            <div>
+              <div className="h-1 w-8 rounded-full bg-brand" />
+              <h2 className="mt-4 text-2xl font-extrabold leading-snug tracking-tight sm:text-3xl">
+                Agora as lojas do seu bairro são Pontos de Coleta
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                Podem ser assistências técnicas, lojas de roupa, papelarias ou mercados que, além de
+                funcionarem como lojas,{" "}
+                <strong className="font-semibold text-foreground">
+                  entregam e recebem pacotes
+                </strong>{" "}
+                com atendimento online e suporte dedicado em cada etapa.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3 text-xs font-semibold text-foreground/85">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5">
+                  <Smartphone className="size-3.5 text-primary" /> Operação pelo celular
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5">
+                  <Headset className="size-3.5 text-primary" /> Suporte online direto
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Benefícios & Operação */}
+        <section id="beneficios" className="bg-muted/35 py-14">
+          <div className="mx-auto max-w-5xl px-5">
+            <div className="text-center">
+              <div className="mx-auto h-1 w-8 rounded-full bg-brand" />
+              <h2 className="mt-3 text-2xl font-extrabold tracking-tight">
+                Vantagens para o seu negócio
+              </h2>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                Estrutura simples, renda extra por pacote e mais movimento na loja.
+              </p>
+            </div>
+
+            <div className="mt-8 grid gap-4 sm:grid-cols-3">
+              {[
+                {
+                  i: Truck,
+                  t: "Os pacotes chegam até você",
+                  d: "Guarde com segurança até o comprador ou transportador retirar.",
+                },
+                {
+                  i: PackageCheck,
+                  t: "Receba e entregue no balcão",
+                  d: "Operação simples direto pelo celular em poucos minutos.",
+                },
+                {
+                  i: Wallet,
+                  t: "Renda extra sem investimento",
+                  d: "Ganhe por pacote atendido e aumente o movimento da loja.",
+                },
+              ].map(({ i: I, t, d }) => (
+                <div
+                  key={t}
+                  className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs transition hover:shadow-md"
+                >
+                  <span className="grid size-11 place-items-center rounded-xl bg-brand text-brand-foreground">
+                    <I className="size-5" />
+                  </span>
+                  <h3 className="mt-4 text-base font-bold">{t}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{d}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Operação + Requisitos em 2 colunas */}
+            <div id="requisitos" className="mt-8 grid gap-6 md:grid-cols-2">
+              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+                <img
+                  src={`/api/brand/operacao?v=${encodeURIComponent(brand.atualizadoEm)}`}
+                  alt="Atendente bipando pacote com celular"
+                  onError={(e) => {
+                    if (!e.currentTarget.src.endsWith("/images/operacao-pacotes.jpg")) {
+                      e.currentTarget.src = "/images/operacao-pacotes.jpg";
+                    }
+                  }}
+                  className="aspect-[16/10] w-full object-cover"
+                />
+                <div className="p-5">
+                  <h3 className="text-lg font-extrabold">Tudo para operar com tranquilidade</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Controle pelo aplicativo, suporte dedicado e organização das prateleiras.
+                  </p>
+                  <div className="mt-4 grid grid-cols-3 gap-2">
+                    {[
+                      { i: ShieldCheck, t: "Segurança" },
+                      { i: Smartphone, t: "App ágil" },
+                      { i: Headset, t: "Suporte" },
+                    ].map(({ i: I, t }) => (
+                      <div key={t} className="rounded-xl bg-muted/60 p-2.5 text-center">
+                        <I className="mx-auto mb-1 size-4 text-primary" />
+                        <span className="text-[11px] font-bold">{t}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+                <div className="p-5">
+                  <h3 className="text-lg font-extrabold">Requisitos básicos</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Confira se a sua loja atende aos critérios para credenciamento:
+                  </p>
+                  <ul className="mt-4 space-y-2.5">
+                    {[
+                      { i: Store, t: "Loja física visível no térreo" },
+                      { i: FileText, t: "CNPJ ativo e emissão de nota" },
+                      { i: Smartphone, t: "Celular com acesso à internet" },
+                      { i: Building2, t: "Espaço organizado para pacotes" },
+                    ].map(({ i: I, t }) => (
+                      <li
+                        key={t}
+                        className="flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2.5 text-xs font-medium"
+                      >
+                        <I className="size-4 shrink-0 text-primary" />
+                        <span>{t}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <img
+                  src={`/api/brand/fachada?v=${encodeURIComponent(brand.atualizadoEm)}`}
+                  alt="Fachada de loja parceira"
+                  onError={(e) => {
+                    if (!e.currentTarget.src.endsWith("/images/fachada-parceiro.jpg")) {
+                      e.currentTarget.src = "/images/fachada-parceiro.jpg";
+                    }
+                  }}
+                  className="aspect-[16/9] w-full object-cover"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Faixa amarela curva de conversão (referência imagem 4) */}
+        <section className="relative bg-brand pt-12 pb-20 text-center text-brand-foreground">
+          <div className="mx-auto max-w-2xl px-5">
+            <h2 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">
+              Cadastre sua loja e comece a receber pacotes
+            </h2>
+            <p className="mt-2 text-sm opacity-85">
+              É prático, rápido e conta com atendimento online em cada etapa.
+            </p>
             <a
               href="#cadastro"
               onClick={() => trackPixelClick("cta_hero")}
-              className="mt-5 block w-full rounded-2xl bg-brand py-3.5 text-center text-sm font-extrabold text-brand-foreground shadow-lg shadow-brand/20 transition active:scale-[0.98]"
+              className="mt-5 inline-flex items-center justify-center rounded-lg bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-md transition hover:opacity-95"
             >
-              Quero ser um Ponto Parceiro
+              Ir para o cadastro
             </a>
           </div>
-
-          <div className="relative mt-6 overflow-hidden rounded-2xl border border-brand/30 shadow-xl">
-            <img
-              src={`/api/brand/hero?v=${encodeURIComponent(brand.atualizadoEm)}`}
-              alt="Atendente de ponto de coleta com uniforme amarelo entregando pacote no balcão"
-              onError={(e) => {
-                if (!e.currentTarget.src.endsWith("/images/hero-ponto-coleta.jpg")) {
-                  e.currentTarget.src = "/images/hero-ponto-coleta.jpg";
-                }
-              }}
-              className="aspect-video w-full object-cover"
-            />
-          </div>
+          <svg
+            viewBox="0 0 1440 70"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute bottom-0 left-0 h-10 w-full text-background"
+          >
+            <path fill="currentColor" d="M0,70 C480,0 960,0 1440,70 L1440,70 L0,70 Z" />
+          </svg>
         </section>
 
-        {/* Benefícios simples e diretos */}
-        <section id="beneficios" className="relative z-10 px-4 pt-6">
-          <div className="space-y-3">
-            {[
-              {
-                i: Truck,
-                t: "Os pacotes chegam até você",
-                d: "Guarde com segurança até o comprador ou transportador retirar.",
-              },
-              {
-                i: PackageCheck,
-                t: "Receba e entregue no balcão",
-                d: "Operação simples direto pelo celular em poucos minutos.",
-              },
-              {
-                i: Wallet,
-                t: "Renda extra sem investimento",
-                d: "Ganhe por pacote atendido e aumente o movimento da loja.",
-              },
-            ].map(({ i: I, t, d }) => (
-              <div
-                key={t}
-                className="flex items-start gap-3.5 rounded-2xl border border-border/60 bg-card p-4 shadow-sm"
-              >
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-brand-foreground">
-                  <I className="size-5" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-bold">{t}</h2>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{d}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        {/* FAQ Accordion (referência imagem 4) */}
+        <section id="duvidas" className="bg-background py-12">
+          <div className="mx-auto max-w-3xl px-5">
+            <div className="text-center">
+              <div className="mx-auto h-1 w-8 rounded-full bg-brand" />
+              <h2 className="mt-3 text-2xl font-extrabold tracking-tight">
+                Dúvidas? Vamos te contar um pouco mais
+              </h2>
+            </div>
 
-        {/* Operação */}
-        <section className="px-4 py-8">
-          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-            <img
-              src={`/api/brand/operacao?v=${encodeURIComponent(brand.atualizadoEm)}`}
-              alt="Atendente com uniforme amarelo bipando pacote com celular"
-              onError={(e) => {
-                if (!e.currentTarget.src.endsWith("/images/operacao-pacotes.jpg")) {
-                  e.currentTarget.src = "/images/operacao-pacotes.jpg";
-                }
-              }}
-              className="aspect-[4/3] w-full object-cover"
-            />
-            <div className="p-4">
-              <h2 className="text-lg font-extrabold">Tudo para operar com tranquilidade</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Controle pelo aplicativo, suporte dedicado e organização das prateleiras.
-              </p>
-              <div className="mt-4 grid grid-cols-3 gap-2">
-                {[
-                  { i: ShieldCheck, t: "Segurança" },
-                  { i: Smartphone, t: "App ágil" },
-                  { i: Headset, t: "Suporte" },
-                ].map(({ i: I, t }) => (
-                  <div key={t} className="rounded-xl bg-muted/60 p-2.5 text-center">
-                    <I className="mx-auto mb-1 size-5 text-primary" />
-                    <span className="text-[11px] font-bold">{t}</span>
+            <div className="mt-8 divide-y divide-border border-y border-border">
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={item.q}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? null : idx)}
+                      className="flex w-full items-center justify-between gap-4 py-4 text-left text-sm font-semibold transition hover:text-primary"
+                    >
+                      <span>{item.q}</span>
+                      <ChevronDown
+                        className={`size-4 shrink-0 text-primary transition-transform ${
+                          isOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                    {isOpen && (
+                      <p className="pb-4 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                        {item.a}
+                      </p>
+                    )}
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        {/* Requisitos */}
-        <section id="requisitos" className="px-4 pb-8">
-          <div className="rounded-2xl bg-ink p-5 text-ink-foreground">
-            <h2 className="text-lg font-extrabold">Requisitos básicos</h2>
-            <p className="mt-1 text-xs opacity-75">Confira se a sua loja atende aos critérios:</p>
-            <ul className="mt-4 space-y-2.5">
-              {[
-                { i: Store, t: "Loja física visível no térreo" },
-                { i: FileText, t: "CNPJ ativo e emissão de nota" },
-                { i: Smartphone, t: "Celular com acesso à internet" },
-                { i: Building2, t: "Espaço organizado para pacotes" },
-              ].map(({ i: I, t }) => (
-                <li
-                  key={t}
-                  className="flex items-center gap-3 rounded-xl bg-ink-foreground/10 px-3 py-2.5 text-xs font-medium"
-                >
-                  <I className="size-4 shrink-0 text-brand" />
-                  <span>{t}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 overflow-hidden rounded-xl border border-ink-foreground/15">
-              <img
-                src={`/api/brand/fachada?v=${encodeURIComponent(brand.atualizadoEm)}`}
-                alt="Fachada de loja parceira com identificação amarela"
-                onError={(e) => {
-                  if (!e.currentTarget.src.endsWith("/images/fachada-parceiro.jpg")) {
-                    e.currentTarget.src = "/images/fachada-parceiro.jpg";
-                  }
-                }}
-                className="aspect-[16/10] w-full object-cover"
-              />
-            </div>
-          </div>
-        </section>
+        {/* Atendimento Online, Suporte & Cadastro 3 etapas */}
+        <section id="cadastro" className="bg-muted/35 py-14">
+          <div className="mx-auto grid max-w-5xl items-start gap-8 px-5 lg:grid-cols-12">
+            <div id="suporte" className="space-y-4 lg:col-span-5">
+              <div className="h-1 w-8 rounded-full bg-brand" />
+              <h2 className="text-2xl font-extrabold tracking-tight">
+                Atendimento Online & Suporte
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Preencha o formulário ao lado em 3 passos simples. Nosso sistema gera seu protocolo
+                na hora e direciona para o atendimento online.
+              </p>
 
-        {/* Atendimento Online & Suporte */}
-        <section id="suporte" className="px-4 pb-8">
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <div className="flex items-center gap-2.5">
-              <span className="grid size-9 place-items-center rounded-xl bg-brand text-brand-foreground">
-                <Headset className="size-5" />
-              </span>
-              <div>
-                <h2 className="text-base font-extrabold">Atendimento Online & Suporte</h2>
-                <p className="text-xs text-muted-foreground">
-                  Canal direto para dúvidas de coleta, operação e credenciamento.
-                </p>
-              </div>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-xl bg-muted/60 p-3">
-                <div className="flex items-center gap-1.5 font-bold text-foreground">
-                  <Clock className="size-3.5 text-primary" /> Resposta ágil
+              <div className="space-y-3 pt-2">
+                <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-brand-foreground">
+                    <Clock className="size-4" />
+                  </span>
+                  <div>
+                    <div className="text-sm font-bold">Resposta ágil com protocolo</div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Atendimento dedicado em horário comercial com acompanhamento completo.
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Suporte dedicado em horário comercial com protocolo imediato.
-                </p>
-              </div>
-              <div className="rounded-xl bg-muted/60 p-3">
-                <div className="flex items-center gap-1.5 font-bold text-foreground">
-                  <MessageSquareMore className="size-3.5 text-primary" /> Canal Online
+                <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-brand-foreground">
+                    <MessageSquareMore className="size-4" />
+                  </span>
+                  <div>
+                    <div className="text-sm font-bold">Canal direto com a equipe</div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Dúvidas de coleta, operação e credenciamento resolvidas online.
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Finalize o cadastro abaixo para falar direto com nossa equipe.
-                </p>
               </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <CadastroEtapas />
             </div>
           </div>
         </section>
+      </main>
 
-        {/* Cadastro */}
-        <section id="cadastro" className="bg-ink/5 px-4 py-8">
-          <CadastroEtapas />
-        </section>
-
-        {/* Footer organizado e moderno */}
-        <footer className="border-t border-border bg-ink px-5 py-7 text-ink-foreground">
-          <div className="flex items-center justify-between">
+      {/* Footer limpo e organizado */}
+      <footer className="border-t border-border bg-ink px-5 py-8 text-ink-foreground">
+        <div className="mx-auto max-w-5xl">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <BrandLogo hasCustomLogo={brand.hasCustomLogo} version={brand.atualizadoEm} />
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-400">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-400">
               <Lock className="size-3" /> Ambiente Seguro
             </span>
           </div>
 
-          <nav className="mt-5 flex flex-wrap items-center gap-4 border-y border-ink-foreground/10 py-3 text-xs font-medium opacity-85">
+          <nav className="mt-5 flex flex-wrap items-center gap-5 border-y border-ink-foreground/10 py-3 text-xs font-medium opacity-85">
+            <a href="#como-funciona" className="hover:text-brand">
+              Como funciona
+            </a>
             <a href="#beneficios" className="hover:text-brand">
               Benefícios
             </a>
             <a href="#requisitos" className="hover:text-brand">
               Requisitos
             </a>
-            <a href="#suporte" className="hover:text-brand">
-              Suporte
+            <a href="#duvidas" className="hover:text-brand">
+              Dúvidas
             </a>
             <a href="#cadastro" className="hover:text-brand">
               Cadastro
@@ -337,8 +512,8 @@ function Index() {
               © {new Date().getFullYear()} Ponto de Coleta · Atendimento Online & Suporte
             </p>
           </div>
-        </footer>
-      </main>
+        </div>
+      </footer>
     </div>
   );
 }
