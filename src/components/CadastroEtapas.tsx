@@ -53,10 +53,23 @@ const inicial = (): Dados => ({
   consentimento: false,
 });
 
+const etapaLeadBasico = etapaLead.pick({
+  lead_nome: true,
+  lead_cpf: true,
+  lead_email: true,
+  lead_telefone: true,
+});
+
+const etapaFinal = etapaLead.pick({
+  lead_interesse: true,
+  lead_observacoes: true,
+  consentimento: true,
+});
+
 const ETAPAS = [
-  { titulo: "Atendente", sub: "1 min · Seus dados", icone: Headset, schema: etapaAtendente },
+  { titulo: "Seus Dados", sub: "1 min · Contato", icone: UserRound, schema: etapaLeadBasico },
   { titulo: "Sua Loja", sub: "CEP automático", icone: Store, schema: etapaLoja },
-  { titulo: "Responsável", sub: "Concluir envio", icone: UserRound, schema: etapaLead },
+  { titulo: "Serviço", sub: "Concluir envio", icone: Headset, schema: etapaFinal },
 ] as const;
 
 const INTERESSES: Record<string, { titulo: string; desc: string }> = {
@@ -73,6 +86,7 @@ const PERFIS: Record<string, { titulo: string; desc: string }> = {
 export function CadastroEtapas() {
   const [etapa, setEtapa] = useState(0);
   const [dados, setDados] = useState<Dados>(inicial);
+  const [temConsultor, setTemConsultor] = useState(false);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [buscandoCep, setBuscandoCep] = useState(false);
   const [cepInfo, setCepInfo] = useState("");
@@ -167,14 +181,41 @@ export function CadastroEtapas() {
     }
   };
 
+  const buildPayload = (): Dados => {
+    if (temConsultor) {
+      return {
+        ...dados,
+        atendente_matricula: val("atendente_matricula") || "AUTO",
+      };
+    }
+    return {
+      ...dados,
+      atendente_nome: val("lead_nome"),
+      atendente_telefone: val("lead_telefone"),
+      atendente_matricula: "AUTO",
+    };
+  };
+
   const validar = (i: number) => {
+    const payload = buildPayload();
     const schema = ETAPAS[i]!.schema;
-    const r = schema.safeParse(dados);
-    if (r.success) return true;
+    const r = schema.safeParse(payload);
+    const consultorErr =
+      i === 0 && temConsultor ? etapaAtendente.safeParse(payload) : { success: true as const };
+
+    if (r.success && consultorErr.success) return true;
     const novos: Record<string, string> = {};
-    for (const issue of r.error.issues) {
-      const k = String(issue.path[0]);
-      if (!novos[k]) novos[k] = issue.message;
+    if (!r.success) {
+      for (const issue of r.error.issues) {
+        const k = String(issue.path[0]);
+        if (!novos[k]) novos[k] = issue.message;
+      }
+    }
+    if (!consultorErr.success) {
+      for (const issue of consultorErr.error.issues) {
+        const k = String(issue.path[0]);
+        if (!novos[k]) novos[k] = issue.message;
+      }
     }
     setErros(novos);
     return false;
@@ -195,7 +236,7 @@ export function CadastroEtapas() {
       const res = await fetch("/api/cadastros", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(dados),
+        body: JSON.stringify(buildPayload()),
       });
       const body = (await res.json()) as {
         ok?: boolean;
@@ -357,66 +398,147 @@ export function CadastroEtapas() {
         {etapa === 0 && (
           <>
             <Cabecalho
-              titulo="Dados do atendente"
-              sub="Identificação rápida de quem está cadastrando."
+              titulo="Seus dados de contato"
+              sub="Preenchimento rápido e flexível para agilizar seu atendimento."
             />
             <Campo
-              id="atendente_nome"
+              id="lead_nome"
               label="Nome e sobrenome"
-              erro={erros["atendente_nome"]}
-              ok={val("atendente_nome").trim().split(/\s+/).length >= 2 && !erros["atendente_nome"]}
+              erro={erros["lead_nome"]}
+              ok={val("lead_nome").trim().split(/\s+/).length >= 2 && !erros["lead_nome"]}
             >
               <input
-                id="atendente_nome"
+                id="lead_nome"
                 autoComplete="name"
                 maxLength={80}
-                value={val("atendente_nome")}
-                onChange={(e) =>
-                  set("atendente_nome", e.target.value.replace(/[^A-Za-zÀ-ÿ' ]/g, ""))
-                }
-                className={cls(erros["atendente_nome"])}
-                placeholder="Ex.: Ana Souza"
+                value={val("lead_nome")}
+                onChange={(e) => set("lead_nome", e.target.value.replace(/[^A-Za-zÀ-ÿ' ]/g, ""))}
+                className={cls(erros["lead_nome"])}
+                placeholder="Ex.: Carlos Lima"
               />
             </Campo>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <Campo
-                id="atendente_matricula"
-                label="Matrícula"
-                erro={erros["atendente_matricula"]}
-                dica="4 a 12 caracteres"
-                ok={/^[A-Za-z0-9]{4,12}$/.test(val("atendente_matricula"))}
+                id="lead_telefone"
+                label="WhatsApp / Celular"
+                erro={erros["lead_telefone"]}
+                ok={telefoneValido(val("lead_telefone"))}
               >
                 <input
-                  id="atendente_matricula"
-                  maxLength={12}
-                  value={val("atendente_matricula")}
-                  onChange={(e) =>
-                    set(
-                      "atendente_matricula",
-                      e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase(),
-                    )
-                  }
-                  className={cls(erros["atendente_matricula"])}
-                  placeholder="AT1234"
-                />
-              </Campo>
-              <Campo
-                id="atendente_telefone"
-                label="Celular / WhatsApp"
-                erro={erros["atendente_telefone"]}
-                ok={telefoneValido(val("atendente_telefone"))}
-              >
-                <input
-                  id="atendente_telefone"
+                  id="lead_telefone"
                   type="tel"
                   inputMode="numeric"
-                  value={val("atendente_telefone")}
-                  onChange={(e) => set("atendente_telefone", mascaraTelefone(e.target.value))}
-                  className={cls(erros["atendente_telefone"])}
+                  value={val("lead_telefone")}
+                  onChange={(e) => set("lead_telefone", mascaraTelefone(e.target.value))}
+                  className={cls(erros["lead_telefone"])}
                   placeholder="(11) 98765-4321"
                 />
               </Campo>
+              <Campo
+                id="lead_cpf"
+                label="CPF"
+                erro={erros["lead_cpf"]}
+                ok={cpfValido(val("lead_cpf"))}
+              >
+                <input
+                  id="lead_cpf"
+                  inputMode="numeric"
+                  value={val("lead_cpf")}
+                  onChange={(e) => set("lead_cpf", mascaraCPF(e.target.value))}
+                  className={cls(erros["lead_cpf"])}
+                  placeholder="000.000.000-00"
+                />
+              </Campo>
             </div>
+
+            <Campo id="lead_email" label="E-mail" erro={erros["lead_email"]}>
+              <input
+                id="lead_email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                maxLength={255}
+                value={val("lead_email")}
+                onChange={(e) => set("lead_email", e.target.value.replace(/\s/g, ""))}
+                className={cls(erros["lead_email"])}
+                placeholder="nome@email.com"
+              />
+            </Campo>
+
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={temConsultor}
+                onChange={(e) => setTemConsultor(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              <span>Fui atendido por um consultor / tenho código de matrícula</span>
+            </label>
+
+            {temConsultor && (
+              <div className="space-y-3 rounded-2xl border border-border bg-muted/30 p-3.5">
+                <Campo
+                  id="atendente_nome"
+                  label="Nome do consultor"
+                  erro={erros["atendente_nome"]}
+                  ok={
+                    val("atendente_nome").trim().split(/\s+/).length >= 2 &&
+                    !erros["atendente_nome"]
+                  }
+                >
+                  <input
+                    id="atendente_nome"
+                    maxLength={80}
+                    value={val("atendente_nome")}
+                    onChange={(e) =>
+                      set("atendente_nome", e.target.value.replace(/[^A-Za-zÀ-ÿ' ]/g, ""))
+                    }
+                    className={cls(erros["atendente_nome"])}
+                    placeholder="Ex.: Ana Souza"
+                  />
+                </Campo>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Campo
+                    id="atendente_matricula"
+                    label="Matrícula"
+                    erro={erros["atendente_matricula"]}
+                    dica="4 a 12 caracteres (opcional)"
+                    ok={/^[A-Za-z0-9]{4,12}$/.test(val("atendente_matricula"))}
+                  >
+                    <input
+                      id="atendente_matricula"
+                      maxLength={12}
+                      value={val("atendente_matricula")}
+                      onChange={(e) =>
+                        set(
+                          "atendente_matricula",
+                          e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase(),
+                        )
+                      }
+                      className={cls(erros["atendente_matricula"])}
+                      placeholder="AT1234"
+                    />
+                  </Campo>
+                  <Campo
+                    id="atendente_telefone"
+                    label="WhatsApp do consultor"
+                    erro={erros["atendente_telefone"]}
+                    ok={telefoneValido(val("atendente_telefone"))}
+                  >
+                    <input
+                      id="atendente_telefone"
+                      type="tel"
+                      inputMode="numeric"
+                      value={val("atendente_telefone")}
+                      onChange={(e) => set("atendente_telefone", mascaraTelefone(e.target.value))}
+                      className={cls(erros["atendente_telefone"])}
+                      placeholder="(11) 98765-4321"
+                    />
+                  </Campo>
+                </div>
+              </div>
+            )}
           </>
         )}
 
@@ -515,83 +637,9 @@ export function CadastroEtapas() {
         {etapa === 2 && (
           <>
             <Cabecalho
-              titulo="Responsável & conclusão"
-              sub="Quem receberá o contato de aprovação."
+              titulo="Modalidade e confirmação"
+              sub="Escolha como sua loja deseja operar e finalize o envio."
             />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Campo
-                id="lead_nome"
-                label="Nome completo"
-                erro={erros["lead_nome"]}
-                ok={val("lead_nome").trim().split(/\s+/).length >= 2}
-              >
-                <input
-                  id="lead_nome"
-                  maxLength={80}
-                  value={val("lead_nome")}
-                  onChange={(e) => set("lead_nome", e.target.value.replace(/[^A-Za-zÀ-ÿ' ]/g, ""))}
-                  className={cls(erros["lead_nome"])}
-                  placeholder="Ex.: Carlos Lima"
-                />
-              </Campo>
-              <Campo
-                id="lead_cpf"
-                label="CPF"
-                erro={erros["lead_cpf"]}
-                ok={cpfValido(val("lead_cpf"))}
-              >
-                <input
-                  id="lead_cpf"
-                  inputMode="numeric"
-                  value={val("lead_cpf")}
-                  onChange={(e) => set("lead_cpf", mascaraCPF(e.target.value))}
-                  className={cls(erros["lead_cpf"])}
-                  placeholder="000.000.000-00"
-                />
-              </Campo>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Campo id="lead_email" label="E-mail" erro={erros["lead_email"]}>
-                <input
-                  id="lead_email"
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  maxLength={255}
-                  value={val("lead_email")}
-                  onChange={(e) => set("lead_email", e.target.value.replace(/\s/g, ""))}
-                  className={cls(erros["lead_email"])}
-                  placeholder="nome@email.com"
-                />
-              </Campo>
-              <Campo
-                id="lead_telefone"
-                label="WhatsApp do responsável"
-                erro={erros["lead_telefone"]}
-                ok={telefoneValido(val("lead_telefone"))}
-                dica={
-                  val("atendente_telefone") ? (
-                    <button
-                      type="button"
-                      onClick={() => set("lead_telefone", val("atendente_telefone"))}
-                      className="text-xs font-semibold text-primary hover:underline"
-                    >
-                      Usar mesmo do atendente
-                    </button>
-                  ) : undefined
-                }
-              >
-                <input
-                  id="lead_telefone"
-                  type="tel"
-                  inputMode="numeric"
-                  value={val("lead_telefone")}
-                  onChange={(e) => set("lead_telefone", mascaraTelefone(e.target.value))}
-                  className={cls(erros["lead_telefone"])}
-                  placeholder="(11) 98765-4321"
-                />
-              </Campo>
-            </div>
 
             <OpcoesCards
               nome="lead_interesse"
@@ -620,8 +668,8 @@ export function CadastroEtapas() {
             </Campo>
 
             <div className="rounded-2xl bg-muted/70 p-3.5 text-xs text-muted-foreground">
-              <strong className="text-foreground">Resumo rápido:</strong> {val("loja_nome")} (
-              {val("loja_cidade")}/{val("loja_uf")}) · Atendente {val("atendente_matricula")}
+              <strong className="text-foreground">Resumo rápido:</strong> {val("lead_nome")} ·{" "}
+              {val("loja_nome")} ({val("loja_cidade")}/{val("loja_uf")})
             </div>
 
             <label className="flex items-start gap-3 text-sm">
@@ -713,15 +761,13 @@ function Campo({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-semibold">
+        <label htmlFor={id} className="truncate text-sm font-semibold">
           {label}
         </label>
-        <div className="flex items-center gap-1.5">
-          {dica && <span className="text-xs text-muted-foreground">{dica}</span>}
-          {ok && <Check className="size-4 text-success" />}
-        </div>
+        {ok && <Check className="size-4 shrink-0 text-success" />}
       </div>
       {children}
+      {dica && <div className="text-[11px] text-muted-foreground">{dica}</div>}
       {erro && (
         <p role="alert" className="text-xs font-medium text-destructive">
           {erro}

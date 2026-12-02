@@ -75,6 +75,9 @@ export interface SystemConfig {
   siteDescription: string;
   logoFile: string;
   faviconFile: string;
+  heroFile?: string;
+  operacaoFile?: string;
+  fachadaFile?: string;
   atualizadoEm: string;
 }
 
@@ -156,6 +159,15 @@ function loadState(): DatabaseState {
                 : {}),
               ...(typeof parsed.config.faviconFile === "string" && parsed.config.faviconFile
                 ? { faviconFile: parsed.config.faviconFile }
+                : {}),
+              ...(typeof parsed.config.heroFile === "string" && parsed.config.heroFile
+                ? { heroFile: parsed.config.heroFile }
+                : {}),
+              ...(typeof parsed.config.operacaoFile === "string" && parsed.config.operacaoFile
+                ? { operacaoFile: parsed.config.operacaoFile }
+                : {}),
+              ...(typeof parsed.config.fachadaFile === "string" && parsed.config.fachadaFile
+                ? { fachadaFile: parsed.config.fachadaFile }
                 : {}),
               atualizadoEm: parsed.config.atualizadoEm ?? new Date().toISOString(),
             }
@@ -501,7 +513,15 @@ export function updateSystemConfig(
   patch: Partial<
     Pick<
       SystemConfig,
-      "etapa3Modo" | "whatsappNumero" | "siteTitle" | "siteDescription" | "logoFile" | "faviconFile"
+      | "etapa3Modo"
+      | "whatsappNumero"
+      | "siteTitle"
+      | "siteDescription"
+      | "logoFile"
+      | "faviconFile"
+      | "heroFile"
+      | "operacaoFile"
+      | "fachadaFile"
     >
   >,
 ): SystemConfig {
@@ -520,6 +540,21 @@ export function updateSystemConfig(
         : state.config.siteDescription,
     logoFile: patch.logoFile !== undefined ? patch.logoFile : state.config.logoFile,
     faviconFile: patch.faviconFile !== undefined ? patch.faviconFile : state.config.faviconFile,
+    ...(patch.heroFile !== undefined
+      ? { heroFile: patch.heroFile }
+      : state.config.heroFile
+        ? { heroFile: state.config.heroFile }
+        : {}),
+    ...(patch.operacaoFile !== undefined
+      ? { operacaoFile: patch.operacaoFile }
+      : state.config.operacaoFile
+        ? { operacaoFile: state.config.operacaoFile }
+        : {}),
+    ...(patch.fachadaFile !== undefined
+      ? { fachadaFile: patch.fachadaFile }
+      : state.config.fachadaFile
+        ? { fachadaFile: state.config.fachadaFile }
+        : {}),
     atualizadoEm: new Date().toISOString(),
   };
   state.config = next;

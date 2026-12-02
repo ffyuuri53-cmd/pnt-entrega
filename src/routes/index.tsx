@@ -109,7 +109,7 @@ function Index() {
       {/* Shell exclusivo para experiência mobile */}
       <main className="mx-auto min-h-dvh w-full max-w-[430px] select-none overflow-hidden bg-background font-sans text-foreground shadow-2xl sm:min-h-0 sm:rounded-[2rem] sm:border sm:border-border">
         {/* Hero Mobile */}
-        <section className="relative overflow-hidden bg-ink px-5 pb-14 pt-5 text-ink-foreground">
+        <section className="relative overflow-hidden bg-ink px-5 pb-8 pt-5 text-ink-foreground">
           <div className="absolute -right-16 -top-16 size-56 rounded-full bg-brand/20 blur-3xl" />
 
           <header className="relative flex items-center justify-between">
@@ -140,15 +140,20 @@ function Index() {
 
           <div className="relative mt-6 overflow-hidden rounded-2xl border border-brand/30 shadow-xl">
             <img
-              src="/images/hero-ponto-coleta.jpg"
+              src={`/api/brand/hero?v=${encodeURIComponent(brand.atualizadoEm)}`}
               alt="Atendente de ponto de coleta com uniforme amarelo entregando pacote no balcão"
+              onError={(e) => {
+                if (!e.currentTarget.src.endsWith("/images/hero-ponto-coleta.jpg")) {
+                  e.currentTarget.src = "/images/hero-ponto-coleta.jpg";
+                }
+              }}
               className="aspect-video w-full object-cover"
             />
           </div>
         </section>
 
         {/* Benefícios simples e diretos */}
-        <section id="beneficios" className="-mt-6 px-4">
+        <section id="beneficios" className="relative z-10 px-4 pt-6">
           <div className="space-y-3">
             {[
               {
@@ -187,8 +192,13 @@ function Index() {
         <section className="px-4 py-8">
           <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
             <img
-              src="/images/operacao-pacotes.jpg"
+              src={`/api/brand/operacao?v=${encodeURIComponent(brand.atualizadoEm)}`}
               alt="Atendente com uniforme amarelo bipando pacote com celular"
+              onError={(e) => {
+                if (!e.currentTarget.src.endsWith("/images/operacao-pacotes.jpg")) {
+                  e.currentTarget.src = "/images/operacao-pacotes.jpg";
+                }
+              }}
               className="aspect-[4/3] w-full object-cover"
             />
             <div className="p-4">
@@ -235,8 +245,13 @@ function Index() {
             </ul>
             <div className="mt-4 overflow-hidden rounded-xl border border-ink-foreground/15">
               <img
-                src="/images/fachada-parceiro.jpg"
+                src={`/api/brand/fachada?v=${encodeURIComponent(brand.atualizadoEm)}`}
                 alt="Fachada de loja parceira com identificação amarela"
+                onError={(e) => {
+                  if (!e.currentTarget.src.endsWith("/images/fachada-parceiro.jpg")) {
+                    e.currentTarget.src = "/images/fachada-parceiro.jpg";
+                  }
+                }}
                 className="aspect-[16/10] w-full object-cover"
               />
             </div>

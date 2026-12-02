@@ -17,8 +17,18 @@ const MIME_BY_EXT: Record<string, string> = {
   svg: "image/svg+xml",
 };
 
+export type BrandAssetKind = "logo" | "favicon" | "hero" | "operacao" | "fachada";
+
+const FALLBACK_PUBLIC_PATH: Record<BrandAssetKind, { file: string; mime: string }> = {
+  logo: { file: "logo.png", mime: "image/png" },
+  favicon: { file: "favicon.png", mime: "image/png" },
+  hero: { file: path.join("images", "hero-ponto-coleta.jpg"), mime: "image/jpeg" },
+  operacao: { file: path.join("images", "operacao-pacotes.jpg"), mime: "image/jpeg" },
+  fachada: { file: path.join("images", "fachada-parceiro.jpg"), mime: "image/jpeg" },
+};
+
 export function saveBrandAsset(
-  kind: "logo" | "favicon",
+  kind: BrandAssetKind,
   bytes: Uint8Array,
   ext: string,
 ): { ok: true; filename: string } | { ok: false; error: string } {
@@ -36,17 +46,26 @@ export function saveBrandAsset(
   const fullPath = path.join(BRAND_DIR, filename);
   fs.writeFileSync(fullPath, bytes);
 
-  if (kind === "logo") {
-    updateSystemConfig({ logoFile: filename });
-  } else {
-    updateSystemConfig({ faviconFile: filename });
-  }
+  if (kind === "logo") updateSystemConfig({ logoFile: filename });
+  else if (kind === "favicon") updateSystemConfig({ faviconFile: filename });
+  else if (kind === "hero") updateSystemConfig({ heroFile: filename });
+  else if (kind === "operacao") updateSystemConfig({ operacaoFile: filename });
+  else updateSystemConfig({ fachadaFile: filename });
   return { ok: true, filename };
 }
 
-export function readBrandAsset(kind: "logo" | "favicon"): { bytes: Buffer; mime: string } | null {
+export function readBrandAsset(kind: BrandAssetKind): { bytes: Buffer; mime: string } | null {
   const cfg = getSystemConfig();
-  const filename = kind === "logo" ? cfg.logoFile : cfg.faviconFile;
+  const filename =
+    kind === "logo"
+      ? cfg.logoFile
+      : kind === "favicon"
+        ? cfg.faviconFile
+        : kind === "hero"
+          ? cfg.heroFile
+          : kind === "operacao"
+            ? cfg.operacaoFile
+            : cfg.fachadaFile;
   if (filename) {
     const fullPath = path.join(BRAND_DIR, path.basename(filename));
     if (fs.existsSync(fullPath)) {
@@ -56,9 +75,10 @@ export function readBrandAsset(kind: "logo" | "favicon"): { bytes: Buffer; mime:
     }
   }
 
-  const fallbackPath = path.join(PUBLIC_DIR, `${kind}.png`);
+  const fb = FALLBACK_PUBLIC_PATH[kind];
+  const fallbackPath = path.join(PUBLIC_DIR, fb.file);
   if (fs.existsSync(fallbackPath)) {
-    return { bytes: fs.readFileSync(fallbackPath), mime: "image/png" };
+    return { bytes: fs.readFileSync(fallbackPath), mime: fb.mime };
   }
   return null;
 }

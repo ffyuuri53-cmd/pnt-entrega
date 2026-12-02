@@ -26,6 +26,15 @@ import {
 
 type CadastroStatus = "pendente" | "em_analise" | "aprovado" | "rejeitado";
 type TabKey = "overview" | "cadastros" | "marca" | "seguranca";
+type AssetKind = "logo" | "favicon" | "hero" | "operacao" | "fachada";
+
+const ASSET_META: Record<AssetKind, { label: string; fallback: string }> = {
+  logo: { label: "Logo Principal (PNG/SVG)", fallback: "/logo.png" },
+  favicon: { label: "Favicon Redondo (PNG/ICO)", fallback: "/favicon.png" },
+  hero: { label: "Imagem Hero (Capa do Site)", fallback: "/images/hero-ponto-coleta.jpg" },
+  operacao: { label: "Imagem Operação (Seção Meio)", fallback: "/images/operacao-pacotes.jpg" },
+  fachada: { label: "Imagem Fachada (Requisitos)", fallback: "/images/fachada-parceiro.jpg" },
+};
 
 interface OverviewResponse {
   summary: {
@@ -259,14 +268,14 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   }
 
   const uploadDataUrl = useCallback(
-    async (kind: "logo" | "favicon", dataUrl: string) => {
+    async (kind: AssetKind, dataUrl: string) => {
       const res = await fetch("/api/gerenciamento/brand/upload", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind, dataUrl }),
       });
       if (res.ok) {
-        showToast(kind === "logo" ? "Logo atualizada e sincronizada." : "Favicon atualizado.");
+        showToast("Imagem atualizada e sincronizada no site.");
         setBrandVersion(String(Date.now()));
         await loadOverview();
       } else {
@@ -276,7 +285,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     [loadOverview],
   );
 
-  function handleFileInput(kind: "logo" | "favicon", file: File | undefined) {
+  function handleFileInput(kind: AssetKind, file: File | undefined) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
@@ -285,7 +294,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     reader.readAsDataURL(file);
   }
 
-  function handlePasteAsset(kind: "logo" | "favicon", e: React.ClipboardEvent) {
+  function handlePasteAsset(kind: AssetKind, e: React.ClipboardEvent) {
     const items = e.clipboardData?.items;
     if (!items) return;
     for (const item of Array.from(items)) {
@@ -828,9 +837,11 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             </form>
 
             <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-5">
-              <h2 className="text-sm font-extrabold">Logo & Favicon (Anexar, Arrastar ou Colar)</h2>
+              <h2 className="text-sm font-extrabold">
+                Imagens do Site (Anexar, Arrastar ou Colar)
+              </h2>
               <div className="space-y-3 text-xs">
-                {(["logo", "favicon"] as const).map((kind) => (
+                {(["logo", "favicon", "hero", "operacao", "fachada"] as const).map((kind) => (
                   <div
                     key={kind}
                     tabIndex={0}
@@ -842,17 +853,21 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                     }}
                     className="rounded-xl border border-dashed border-border p-3 outline-none transition focus:border-primary"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold">
-                        {kind === "logo" ? "Logo Principal (PNG/SVG)" : "Favicon (PNG/ICO)"}
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold">{ASSET_META[kind].label}</span>
                       <img
                         src={`/api/brand/${kind}?v=${encodeURIComponent(brandVersion)}`}
                         alt={kind}
                         onError={(e) => {
-                          e.currentTarget.src = `/${kind}.png`;
+                          e.currentTarget.src = ASSET_META[kind].fallback;
                         }}
-                        className={`h-8 w-8 bg-white p-0.5 object-contain ${kind === "favicon" ? "rounded-full" : "rounded"}`}
+                        className={`bg-white p-0.5 object-cover ${
+                          kind === "favicon"
+                            ? "h-8 w-8 rounded-full"
+                            : kind === "logo"
+                              ? "h-8 w-8 rounded object-contain"
+                              : "h-10 w-16 rounded"
+                        }`}
                       />
                     </div>
                     <p className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground">

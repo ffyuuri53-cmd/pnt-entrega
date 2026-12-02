@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { generateAiTitleAndDescription, saveBrandAsset } from "./brand.server";
+import { generateAiTitleAndDescription, saveBrandAsset, type BrandAssetKind } from "./brand.server";
 import {
   clearFailedAdminLogin,
   createAdminSessionCookie,
@@ -185,9 +185,14 @@ export async function handleAdminApiRequest(
 
   if (path === "/api/admin/brand/upload" && method === "POST") {
     const body = await readJson<{ kind?: string; dataUrl?: string }>(request, 3 * 1024 * 1024);
-    if (body?.kind !== "logo" && body?.kind !== "favicon") {
-      return json({ ok: false, error: "Tipo inválido (use logo ou favicon)." }, 400);
+    const validKinds: BrandAssetKind[] = ["logo", "favicon", "hero", "operacao", "fachada"];
+    if (!body?.kind || !validKinds.includes(body.kind as BrandAssetKind)) {
+      return json(
+        { ok: false, error: "Tipo inválido (use logo, favicon, hero, operacao ou fachada)." },
+        400,
+      );
     }
+    const kind = body.kind as BrandAssetKind;
     const match = /^data:image\/([a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=]+)$/.exec(
       body.dataUrl ?? "",
     );
@@ -205,7 +210,7 @@ export async function handleAdminApiRequest(
           ? "svg"
           : rawMimeSub;
     const bytes = Uint8Array.from(Buffer.from(match[2]!, "base64"));
-    const saved = saveBrandAsset(body.kind, bytes, ext);
+    const saved = saveBrandAsset(kind, bytes, ext);
     if (!saved.ok) {
       return json({ ok: false, error: saved.error }, 400);
     }

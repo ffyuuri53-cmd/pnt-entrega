@@ -65,8 +65,15 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
     });
   }
 
-  if (path === "/api/brand/logo" && method === "GET") {
-    const asset = readBrandAsset("logo");
+  if (
+    (path === "/api/brand/logo" ||
+      path === "/api/brand/hero" ||
+      path === "/api/brand/operacao" ||
+      path === "/api/brand/fachada") &&
+    method === "GET"
+  ) {
+    const kind = path.slice("/api/brand/".length) as "logo" | "hero" | "operacao" | "fachada";
+    const asset = readBrandAsset(kind);
     if (!asset) return new Response(null, { status: 404 });
     return new Response(new Uint8Array(asset.bytes), {
       status: 200,

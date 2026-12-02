@@ -74,7 +74,8 @@ export const etapaAtendente = z.object({
   atendente_matricula: z
     .string()
     .trim()
-    .regex(/^[A-Za-z0-9]{4,12}$/, "De 4 a 12 letras ou números, sem espaços"),
+    .transform((v) => v || "AUTO")
+    .refine((v) => /^[A-Za-z0-9]{4,12}$/.test(v), "De 4 a 12 letras ou números, sem espaços"),
   atendente_telefone: telefone,
 });
 
