@@ -38,6 +38,8 @@ interface OverviewResponse {
     taxaConversao: number;
     porStatus: Record<CadastroStatus, number>;
     totalGeralCadastros: number;
+    topUFs: Array<{ uf: string; total: number }>;
+    porInteresse: Record<string, number>;
   };
   security: {
     totalEventos: number;
@@ -78,22 +80,28 @@ interface CadastroItem {
   protocolo: string;
   status: CadastroStatus;
   criadoEm: string;
+  atualizadoEm: string;
+  origemIpHash: string;
   atendente_nome: string;
   atendente_matricula: string;
   atendente_telefone: string;
   loja_nome: string;
   loja_cnpj: string;
+  loja_cep: string;
   loja_cidade: string;
   loja_uf: string;
+  loja_perfil: "loja" | "logistica";
   lead_nome: string;
   lead_cpf: string;
   lead_email: string;
   lead_telefone: string;
-  lead_interesse: string;
+  lead_interesse: "balcao" | "sacas" | "domicilio";
   lead_observacoes: string | null;
+  consentimento: boolean;
   historico: Array<{
     id: string;
     acao: string;
+    deStatus: CadastroStatus | null;
     paraStatus: CadastroStatus;
     autor: string;
     nota?: string;
@@ -453,6 +461,47 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                <h2 className="text-sm font-extrabold">Top Estados (UFs)</h2>
+                <div className="mt-3 space-y-2">
+                  {overview.summary.topUFs.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">Sem cadastros por UF ainda.</p>
+                  ) : (
+                    overview.summary.topUFs.map((item) => (
+                      <div
+                        key={item.uf}
+                        className="flex items-center justify-between rounded-xl bg-muted/40 px-3 py-2 text-xs"
+                      >
+                        <span className="font-bold">{item.uf}</span>
+                        <span className="rounded-full bg-brand/20 px-2.5 py-0.5 font-extrabold">
+                          {item.total}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                <h2 className="text-sm font-extrabold">Interesse por Modalidade</h2>
+                <div className="mt-3 grid grid-cols-3 gap-2.5">
+                  {[
+                    { k: "balcao", label: "Balcão" },
+                    { k: "sacas", label: "Sacas" },
+                    { k: "domicilio", label: "Domicílio" },
+                  ].map(({ k, label }) => (
+                    <div key={k} className="rounded-xl bg-muted/50 p-3 text-center">
+                      <div className="text-[11px] font-bold text-muted-foreground">{label}</div>
+                      <div className="mt-1 text-xl font-extrabold">
+                        {overview.summary.porInteresse?.[k] ?? 0}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
                 <h2 className="text-sm font-extrabold">Funil de Atendimento</h2>
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
                   {(Object.keys(STATUS_BADGE) as CadastroStatus[]).map((st) => (
@@ -575,11 +624,14 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                       <div>
                         <span className="text-xs font-bold text-muted-foreground">
-                          {selected.protocolo} ·{" "}
-                          {new Date(selected.criadoEm).toLocaleString("pt-BR")}
+                          {selected.protocolo} · Criado:{" "}
+                          {new Date(selected.criadoEm).toLocaleString("pt-BR")} · Atualizado:{" "}
+                          {new Date(selected.atualizadoEm).toLocaleString("pt-BR")}
                         </span>
                         <h3 className="text-lg font-extrabold">{selected.lead_nome}</h3>
-                        <p className="text-xs text-muted-foreground">{selected.loja_nome}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {selected.loja_nome} · IP Hash: {selected.origemIpHash}
+                        </p>
                       </div>
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_BADGE[selected.status].cls}`}
@@ -590,7 +642,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
                     <div className="mt-4 grid gap-3 text-xs sm:grid-cols-2">
                       <div className="space-y-1.5 rounded-xl bg-muted/40 p-3">
-                        <div className="font-bold text-muted-foreground">Contato do Lead</div>
+                        <div className="font-bold text-muted-foreground">Ficha do Lead</div>
                         <div className="flex items-center justify-between gap-2">
                           <span className="flex items-center gap-1.5 font-semibold">
                             <Phone className="size-3.5 text-primary" /> {selected.lead_telefone}
@@ -630,14 +682,18 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                           </button>
                         </div>
                         <div>CPF: {selected.lead_cpf}</div>
-                        <div>Interesse: {selected.lead_interesse}</div>
+                        <div>Modalidade: {selected.lead_interesse}</div>
+                        <div>LGPD: {selected.consentimento ? "Confirmado" : "Pendente"}</div>
                       </div>
 
                       <div className="space-y-1.5 rounded-xl bg-muted/40 p-3">
-                        <div className="font-bold text-muted-foreground">Loja & Atendente</div>
-                        <div className="font-semibold">CNPJ: {selected.loja_cnpj}</div>
+                        <div className="font-bold text-muted-foreground">Unidade & Atendente</div>
+                        <div className="font-semibold">
+                          CNPJ: {selected.loja_cnpj} ({selected.loja_perfil})
+                        </div>
                         <div>
-                          Local: {selected.loja_cidade}/{selected.loja_uf}
+                          Endereço: CEP {selected.loja_cep} · {selected.loja_cidade}/
+                          {selected.loja_uf}
                         </div>
                         <div>
                           Atendente: {selected.atendente_nome} ({selected.atendente_matricula})
@@ -796,7 +852,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                         onError={(e) => {
                           e.currentTarget.src = `/${kind}.png`;
                         }}
-                        className="h-8 w-8 rounded bg-white p-0.5 object-contain"
+                        className={`h-8 w-8 bg-white p-0.5 object-contain ${kind === "favicon" ? "rounded-full" : "rounded"}`}
                       />
                     </div>
                     <p className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground">

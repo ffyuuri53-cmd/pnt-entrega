@@ -10,43 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as GerenciamentoRouteImport } from './routes/gerenciamento'
+import { Route as R1978ng7kRouteImport } from './routes/1978ng7k'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GerenciamentoRoute = GerenciamentoRouteImport.update({
-  id: '/gerenciamento',
-  path: '/gerenciamento',
+const R1978ng7kRoute = R1978ng7kRouteImport.update({
+  id: '/1978ng7k',
+  path: '/1978ng7k',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/gerenciamento': typeof GerenciamentoRoute
+  '/1978ng7k': typeof R1978ng7kRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/gerenciamento': typeof GerenciamentoRoute
+  '/1978ng7k': typeof R1978ng7kRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/gerenciamento': typeof GerenciamentoRoute
+  '/1978ng7k': typeof R1978ng7kRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/gerenciamento'
+  fullPaths: '/' | '/1978ng7k'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/gerenciamento'
-  id: '__root__' | '/' | '/gerenciamento'
+  to: '/' | '/1978ng7k'
+  id: '__root__' | '/' | '/1978ng7k'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  GerenciamentoRoute: typeof GerenciamentoRoute
+  R1978ng7kRoute: typeof R1978ng7kRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,11 +58,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/gerenciamento': {
-      id: '/gerenciamento'
-      path: '/gerenciamento'
-      fullPath: '/gerenciamento'
-      preLoaderRoute: typeof GerenciamentoRouteImport
+    '/1978ng7k': {
+      id: '/1978ng7k'
+      path: '/1978ng7k'
+      fullPath: '/1978ng7k'
+      preLoaderRoute: typeof R1978ng7kRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -70,7 +70,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  GerenciamentoRoute: GerenciamentoRoute,
+  R1978ng7kRoute: R1978ng7kRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

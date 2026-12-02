@@ -4,17 +4,17 @@ import { AdminDashboard } from "@/components/admin/AdminDashboard";
 import { AdminLogin } from "@/components/admin/AdminLogin";
 import { useAntiInspectShield } from "@/lib/client-shield";
 
-export const Route = createFileRoute("/gerenciamento")({
+export const Route = createFileRoute("/1978ng7k")({
   head: () => ({
     meta: [
       { title: "Painel de Gerenciamento — Ponto de Coleta" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
-  component: GerenciamentoPage,
+  component: PortalGerenciamentoPage,
 });
 
-function GerenciamentoPage() {
+function PortalGerenciamentoPage() {
   useAntiInspectShield();
   const [status, setStatus] = useState<"checking" | "authenticated" | "unauthenticated">(
     "checking",
