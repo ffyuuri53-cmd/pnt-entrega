@@ -84,7 +84,10 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
     if (!asset) return new Response(null, { status: 404 });
     return new Response(new Uint8Array(asset.bytes), {
       status: 200,
-      headers: { "content-type": asset.mime, "cache-control": "no-cache" },
+      headers: {
+        "content-type": asset.mime,
+        "cache-control": "no-store, no-cache, must-revalidate",
+      },
     });
   }
 
@@ -95,7 +98,10 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
     }
     return new Response(new Uint8Array(asset.bytes), {
       status: 200,
-      headers: { "content-type": asset.mime, "cache-control": "no-cache" },
+      headers: {
+        "content-type": asset.mime,
+        "cache-control": "no-store, no-cache, must-revalidate",
+      },
     });
   }
 

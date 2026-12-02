@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { applyBrandTheme, BRAND_THEMES, type BrandThemeId } from "@/lib/themes";
 import {
@@ -205,6 +205,11 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [whatsappNumero, setWhatsappNumero] = useState("");
   const [themeId, setThemeId] = useState<BrandThemeId>("ml-express");
   const [brandVersion, setBrandVersion] = useState("1");
+  const [localPreviews, setLocalPreviews] = useState<Partial<Record<AssetKind, string>>>({});
+  const brandInitialized = useRef(false);
+
+  const assetSrc = (kind: AssetKind) =>
+    localPreviews[kind] ?? `/api/brand/${kind}?v=${encodeURIComponent(brandVersion)}`;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -244,13 +249,16 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     const data = (await res.json()) as OverviewResponse & { ok?: boolean };
     if (data.ok) {
       setOverview(data);
-      setSiteTitle((prev) => prev || data.config.siteTitle);
-      setSiteDescription((prev) => prev || data.config.siteDescription);
-      setEtapa3Modo(data.config.etapa3Modo);
-      setWhatsappNumero(data.config.whatsappNumero);
-      if (data.config.themeId) {
-        setThemeId(data.config.themeId);
-        applyBrandTheme(data.config.themeId);
+      if (!brandInitialized.current) {
+        brandInitialized.current = true;
+        setSiteTitle(data.config.siteTitle);
+        setSiteDescription(data.config.siteDescription);
+        setEtapa3Modo(data.config.etapa3Modo);
+        setWhatsappNumero(data.config.whatsappNumero);
+        if (data.config.themeId) {
+          setThemeId(data.config.themeId);
+          applyBrandTheme(data.config.themeId);
+        }
       }
       setBrandVersion(data.config.atualizadoEm);
     }
@@ -335,19 +343,35 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     }
   }
 
-  async function handleSaveBrand(e: React.FormEvent) {
-    e.preventDefault();
+  async function saveBrandPatch(
+    patch: Partial<{
+      siteTitle: string;
+      siteDescription: string;
+      etapa3Modo: "whatsapp" | "agente_contato";
+      whatsappNumero: string;
+      themeId: BrandThemeId;
+    }>,
+    toastMsg = "Configuração salva e sincronizada.",
+  ) {
     const res = await fetch("/api/gerenciamento/brand", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ siteTitle, siteDescription, etapa3Modo, whatsappNumero, themeId }),
+      body: JSON.stringify(patch),
     });
     if (res.ok) {
-      showToast("Configurações de marca e atendimento sincronizadas.");
+      showToast(toastMsg);
       await loadOverview();
     } else {
-      showToast("Erro ao salvar configurações.");
+      showToast("Erro ao salvar configuração.", "error");
     }
+  }
+
+  async function handleSaveBrand(e: React.FormEvent) {
+    e.preventDefault();
+    await saveBrandPatch(
+      { siteTitle, siteDescription, etapa3Modo, whatsappNumero, themeId },
+      "Configurações de marca e atendimento sincronizadas.",
+    );
   }
 
   async function handleAiSuggest() {
@@ -370,6 +394,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         });
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (res.ok && data.ok) {
+          setLocalPreviews((prev) => ({ ...prev, [kind]: dataUrl }));
           showToast("Imagem atualizada e sincronizada no site.");
           setBrandVersion(String(Date.now()));
           await loadOverview();
@@ -789,9 +814,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
             <div className={`${CARD_3D} p-4 transition hover:-translate-y-0.5`}>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-extrabold">
-                  Cadastros em Andamento (Tempo Real)
-                </h2>
+                <h2 className="text-sm font-extrabold">Cadastros em Andamento (Tempo Real)</h2>
                 <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-bold text-sky-500">
                   {overview.drafts?.length ?? 0} preenchendo
                 </span>
@@ -808,9 +831,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                       className="rounded-xl border border-border/70 bg-muted/35 p-3 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-extrabold">
-                          {d.lead_nome || "Lead em digitação"}
-                        </span>
+                        <span className="font-extrabold">{d.lead_nome || "Lead em digitação"}</span>
                         <span className="rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-bold">
                           Etapa {d.etapa + 1}/3
                         </span>
@@ -1111,13 +1132,31 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                     checked={etapa3Modo === "whatsapp"}
                     title="Redirecionar direto ao WhatsApp"
                     description="Desative para desabilitar o redirecionamento automático."
-                    onChange={(next) => setEtapa3Modo(next ? "whatsapp" : "agente_contato")}
+                    onChange={(next) => {
+                      const mode = next ? "whatsapp" : "agente_contato";
+                      setEtapa3Modo(mode);
+                      void saveBrandPatch(
+                        { etapa3Modo: mode, whatsappNumero },
+                        next
+                          ? "Redirecionamento para WhatsApp ativado."
+                          : "Redirecionamento desativado (aguardando agente).",
+                      );
+                    }}
                   />
                   <ModernCheckCard
                     checked={etapa3Modo === "agente_contato"}
                     title="Aguardar contato do agente"
                     description="Exibe protocolo e confirma que a equipe entrará em contato."
-                    onChange={(next) => setEtapa3Modo(next ? "agente_contato" : "whatsapp")}
+                    onChange={(next) => {
+                      const mode = next ? "agente_contato" : "whatsapp";
+                      setEtapa3Modo(mode);
+                      void saveBrandPatch(
+                        { etapa3Modo: mode, whatsappNumero },
+                        next
+                          ? "Modo aguardar agente ativado."
+                          : "Redirecionamento para WhatsApp ativado.",
+                      );
+                    }}
                   />
                 </div>
                 <div>
@@ -1145,6 +1184,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                       onClick={() => {
                         setThemeId(t.id);
                         applyBrandTheme(t.id);
+                        void saveBrandPatch({ themeId: t.id }, `Tema "${t.nome}" aplicado.`);
                       }}
                       className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
                         themeId === t.id
@@ -1193,7 +1233,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   <div className="flex items-center justify-between bg-brand px-3 py-2 text-brand-foreground">
                     <div className="flex items-center gap-2">
                       <img
-                        src={`/api/brand/logo?v=${encodeURIComponent(brandVersion)}`}
+                        src={assetSrc("logo")}
                         alt="Logo preview"
                         onError={(e) => {
                           e.currentTarget.src = "/logo.png";
@@ -1208,7 +1248,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   </div>
                   <div className="relative overflow-hidden bg-ink p-4 text-white">
                     <img
-                      src={`/api/brand/hero?v=${encodeURIComponent(brandVersion)}`}
+                      src={assetSrc("hero")}
                       alt="Hero preview"
                       onError={(e) => {
                         e.currentTarget.src = "/images/hero-ponto-coleta.jpg";
@@ -1233,7 +1273,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   </div>
                   <div className="grid grid-cols-2 gap-2 bg-muted/30 p-2.5">
                     <img
-                      src={`/api/brand/operacao?v=${encodeURIComponent(brandVersion)}`}
+                      src={assetSrc("operacao")}
                       alt="Operação preview"
                       onError={(e) => {
                         e.currentTarget.src = "/images/operacao-pacotes.jpg";
@@ -1241,7 +1281,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                       className="h-12 w-full rounded-lg object-cover"
                     />
                     <img
-                      src={`/api/brand/fachada?v=${encodeURIComponent(brandVersion)}`}
+                      src={assetSrc("fachada")}
                       alt="Fachada preview"
                       onError={(e) => {
                         e.currentTarget.src = "/images/fachada-parceiro.jpg";
@@ -1272,7 +1312,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold">{ASSET_META[kind].label}</span>
                         <img
-                          src={`/api/brand/${kind}?v=${encodeURIComponent(brandVersion)}`}
+                          src={assetSrc(kind)}
                           alt={kind}
                           onError={(e) => {
                             e.currentTarget.src = ASSET_META[kind].fallback;

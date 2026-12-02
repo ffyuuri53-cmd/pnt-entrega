@@ -31,6 +31,15 @@ const CLONER_AND_SCANNER_UAS = [
   "sitesucker",
   "teleport",
   "offline explorer",
+  "cyotek",
+  "webzip",
+  "grabweb",
+  "blackwidow",
+  "wget",
+  "curl/",
+  "python-requests",
+  "scrapy",
+  "libwww-perl",
   "nikto",
   "sqlmap",
   "nmap",
@@ -54,6 +63,9 @@ const SUSPICIOUS_PATH_PATTERNS = [
   /\/etc\/passwd/i,
   /\/actuator/i,
   /\/cgi-bin/i,
+  /\/xmlrpc\.php/i,
+  /\/server-status/i,
+  /\/admin(\/|$)/i,
   /\.\.[/\\]/,
   /%2e%2e/i,
   /<script/i,
@@ -165,19 +177,28 @@ export function inspectRequestSecurity(request: Request): SecurityCheckResult {
   }
 
   const isCadastroPost = pathname === "/api/cadastros" && request.method === "POST";
-  const limitOk = isCadastroPost
-    ? checkRateLimit(`cad:${ipHash}`, 8, 60_000)
-    : checkRateLimit(`gen:${ipHash}`, 150, 60_000);
+  const burstOk = checkRateLimit(`burst:${ipHash}`, 35, 5_000);
+  const limitOk =
+    burstOk &&
+    (isCadastroPost
+      ? checkRateLimit(`cad:${ipHash}`, 8, 60_000)
+      : checkRateLimit(`gen:${ipHash}`, 150, 60_000));
 
   if (!limitOk) {
+    const strikesOk = checkRateLimit(`ddos_strike:${ipHash}`, 3, 120_000);
+    if (!strikesOk) {
+      banIp(ipHash, 15 * 60 * 1000);
+    }
     const event = recordSecurityEvent({
       tipo: "rate_limit",
-      severidade: "media",
+      severidade: !strikesOk ? "critica" : "media",
       ipHash,
       rota: pathname,
-      detalhe: isCadastroPost
-        ? "Excesso de envios de cadastro"
-        : "Excesso de requisições por minuto",
+      detalhe: !burstOk
+        ? "Rajada DDoS detectada (excesso em 5s)"
+        : isCadastroPost
+          ? "Excesso de envios de cadastro"
+          : "Excesso de requisições por minuto",
       bloqueado: true,
     });
     return {

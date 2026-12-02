@@ -84,7 +84,7 @@ export function readBrandAsset(kind: BrandAssetKind): { bytes: Buffer; mime: str
             ? cfg.operacaoFile
             : cfg.fachadaFile;
   if (filename) {
-    for (const dir of [BRAND_DIR, TMP_BRAND_DIR]) {
+    for (const dir of [TMP_BRAND_DIR, BRAND_DIR]) {
       const fullPath = path.join(dir, path.basename(filename));
       if (fs.existsSync(fullPath)) {
         const ext = path.extname(filename).slice(1).toLowerCase();
