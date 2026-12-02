@@ -78,11 +78,21 @@ export interface SystemConfig {
   atualizadoEm: string;
 }
 
+export interface AccessKeyRecord {
+  id: string;
+  label: string;
+  keyHash: string;
+  criadoEm: string;
+  ultimoUsoEm: string | null;
+  ativa: boolean;
+}
+
 interface DatabaseState {
   cadastros: CadastroRecord[];
   visitas: VisitaRecord[];
   segurancaLogs: SecurityEvent[];
   resumosEnviados: string[];
+  accessKeys: AccessKeyRecord[];
   config: SystemConfig;
 }
 
@@ -108,6 +118,7 @@ function emptyState(): DatabaseState {
     visitas: [],
     segurancaLogs: [],
     resumosEnviados: [],
+    accessKeys: [],
     config: defaultConfig(),
   };
 }
@@ -125,6 +136,7 @@ function loadState(): DatabaseState {
         visitas: Array.isArray(parsed.visitas) ? parsed.visitas : [],
         segurancaLogs: Array.isArray(parsed.segurancaLogs) ? parsed.segurancaLogs : [],
         resumosEnviados: Array.isArray(parsed.resumosEnviados) ? parsed.resumosEnviados : [],
+        accessKeys: Array.isArray(parsed.accessKeys) ? parsed.accessKeys : [],
         config: parsed.config?.etapa3Modo
           ? {
               ...defaultConfig(),
@@ -139,10 +151,10 @@ function loadState(): DatabaseState {
               ...(typeof parsed.config.siteDescription === "string" && parsed.config.siteDescription
                 ? { siteDescription: parsed.config.siteDescription }
                 : {}),
-              ...(typeof parsed.config.logoFile === "string"
+              ...(typeof parsed.config.logoFile === "string" && parsed.config.logoFile
                 ? { logoFile: parsed.config.logoFile }
                 : {}),
-              ...(typeof parsed.config.faviconFile === "string"
+              ...(typeof parsed.config.faviconFile === "string" && parsed.config.faviconFile
                 ? { faviconFile: parsed.config.faviconFile }
                 : {}),
               atualizadoEm: parsed.config.atualizadoEm ?? new Date().toISOString(),
@@ -529,4 +541,58 @@ export function buildWhatsAppRedirectUrl(c: CadastroRecord): string | null {
     `Atendente: ${c.atendente_nome} (${c.atendente_matricula})`,
   ].join("\n");
   return `https://wa.me/${digits}?text=${encodeURIComponent(msg)}`;
+}
+
+function hashAccessKey(plain: string): string {
+  return crypto.createHash("sha256").update(plain, "utf8").digest("hex");
+}
+
+export function createUniqueAccessKey(label: string): {
+  record: Omit<AccessKeyRecord, "keyHash">;
+  plainKey: string;
+} {
+  const state = loadState();
+  const plainKey = `pc_${crypto.randomBytes(18).toString("base64url")}`;
+  const full: AccessKeyRecord = {
+    id: crypto.randomUUID(),
+    label: label.trim().slice(0, 60) || "Chave Única",
+    keyHash: hashAccessKey(plainKey),
+    criadoEm: new Date().toISOString(),
+    ultimoUsoEm: null,
+    ativa: true,
+  };
+  state.accessKeys.unshift(full);
+  saveState(state);
+  const { keyHash: _ignored, ...record } = full;
+  return { record, plainKey };
+}
+
+export function listAccessKeys(): Array<Omit<AccessKeyRecord, "keyHash">> {
+  const state = loadState();
+  return state.accessKeys.map(({ keyHash: _ignored, ...rest }) => rest);
+}
+
+export function revokeAccessKey(id: string): boolean {
+  const state = loadState();
+  const target = state.accessKeys.find((k) => k.id === id);
+  if (!target) return false;
+  target.ativa = false;
+  saveState(state);
+  return true;
+}
+
+export function verifyAndTouchUniqueAccessKey(provided: string): boolean {
+  if (!provided) return false;
+  const state = loadState();
+  const providedBuf = Buffer.from(hashAccessKey(provided), "hex");
+  for (const k of state.accessKeys) {
+    if (!k.ativa) continue;
+    const storedBuf = Buffer.from(k.keyHash, "hex");
+    if (providedBuf.length === storedBuf.length && crypto.timingSafeEqual(providedBuf, storedBuf)) {
+      k.ultimoUsoEm = new Date().toISOString();
+      saveState(state);
+      return true;
+    }
+  }
+  return false;
 }

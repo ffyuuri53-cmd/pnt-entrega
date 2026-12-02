@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   Truck,
@@ -48,7 +48,12 @@ function BrandLogo({ hasCustomLogo, version }: { hasCustomLogo: boolean; version
       <img
         src={logoSrc}
         alt="Logo Ponto de Coleta"
-        className="h-10 w-auto max-w-[140px] rounded-xl bg-white p-1 object-contain shadow-sm"
+        onError={(e) => {
+          if (!e.currentTarget.src.endsWith("/logo.png")) {
+            e.currentTarget.src = "/logo.png";
+          }
+        }}
+        className="h-10 w-10 shrink-0 rounded-xl bg-white p-1 object-contain shadow-sm"
       />
       <div>
         <span className="block text-sm font-extrabold leading-none">Ponto de Coleta</span>
@@ -300,9 +305,6 @@ function Index() {
             <a href="#cadastro" className="hover:text-brand">
               Cadastro
             </a>
-            <Link to="/admin" className="ml-auto text-brand hover:underline">
-              Painel Admin
-            </Link>
           </nav>
 
           <div className="mt-4 space-y-1.5 text-[11px] leading-relaxed opacity-70">

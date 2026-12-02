@@ -6,6 +6,7 @@ import { getSystemConfig, updateSystemConfig } from "./store.server";
 
 const execFileAsync = promisify(execFile);
 const BRAND_DIR = path.resolve(process.cwd(), "data", "brand");
+const PUBLIC_DIR = path.resolve(process.cwd(), "public");
 
 const MIME_BY_EXT: Record<string, string> = {
   png: "image/png",
@@ -46,14 +47,20 @@ export function saveBrandAsset(
 export function readBrandAsset(kind: "logo" | "favicon"): { bytes: Buffer; mime: string } | null {
   const cfg = getSystemConfig();
   const filename = kind === "logo" ? cfg.logoFile : cfg.faviconFile;
-  if (!filename) return null;
+  if (filename) {
+    const fullPath = path.join(BRAND_DIR, path.basename(filename));
+    if (fs.existsSync(fullPath)) {
+      const ext = path.extname(filename).slice(1).toLowerCase();
+      const mime = MIME_BY_EXT[ext] ?? "application/octet-stream";
+      return { bytes: fs.readFileSync(fullPath), mime };
+    }
+  }
 
-  const fullPath = path.join(BRAND_DIR, path.basename(filename));
-  if (!fs.existsSync(fullPath)) return null;
-
-  const ext = path.extname(filename).slice(1).toLowerCase();
-  const mime = MIME_BY_EXT[ext] ?? "application/octet-stream";
-  return { bytes: fs.readFileSync(fullPath), mime };
+  const fallbackPath = path.join(PUBLIC_DIR, `${kind}.png`);
+  if (fs.existsSync(fallbackPath)) {
+    return { bytes: fs.readFileSync(fallbackPath), mime: "image/png" };
+  }
+  return null;
 }
 
 const AI_COPY_SUGGESTIONS = [

@@ -15,11 +15,11 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
 
-  it("matches a page for /admin", () => {
+  it("matches a page for /gerenciamento", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
-    const matches = router.matchRoutes("/admin");
+    const matches = router.matchRoutes("/gerenciamento");
 
-    expect(matches.at(-1)?.routeId).toBe("/admin");
+    expect(matches.at(-1)?.routeId).toBe("/gerenciamento");
   });
 });

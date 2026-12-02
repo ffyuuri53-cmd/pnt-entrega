@@ -274,5 +274,24 @@ describe("Blindagem, Entradas/Saídas, API e Bot Telegram", () => {
     const patchJson = (await patchRes!.json()) as { ok: boolean; cadastro: { status: string } };
     expect(patchJson.ok).toBe(true);
     expect(patchJson.cadastro.status).toBe("aprovado");
+
+    const keyCreateRes = await handleApiRequest(
+      new Request("http://localhost:3000/api/gerenciamento/keys", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          host: "localhost:3000",
+          origin: "http://localhost:3000",
+          cookie,
+        },
+        body: JSON.stringify({ label: "Operador Teste" }),
+      }),
+      "hash-admin-1",
+    );
+    expect(keyCreateRes?.status).toBe(201);
+    const keyJson = (await keyCreateRes!.json()) as { ok: boolean; plainKey: string };
+    expect(keyJson.ok).toBe(true);
+    expect(keyJson.plainKey.startsWith("pc_")).toBe(true);
+    expect(verifyAdminKey(keyJson.plainKey)).toBe(true);
   });
 });

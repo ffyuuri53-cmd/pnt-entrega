@@ -3,15 +3,23 @@ import { Link } from "@tanstack/react-router";
 import {
   Activity,
   CheckCircle2,
+  ClipboardPaste,
+  Copy,
   ExternalLink,
   FileCheck2,
+  KeyRound,
   LayoutDashboard,
   LogOut,
+  Mail,
+  MessageCircle,
   Palette,
+  Phone,
+  Plus,
   RefreshCw,
   Search,
   ShieldAlert,
   Sparkles,
+  Trash2,
   Upload,
   Users,
 } from "lucide-react";
@@ -30,7 +38,6 @@ interface OverviewResponse {
     taxaConversao: number;
     porStatus: Record<CadastroStatus, number>;
     totalGeralCadastros: number;
-    topUFs: Array<{ uf: string; total: number }>;
   };
   security: {
     totalEventos: number;
@@ -73,11 +80,13 @@ interface CadastroItem {
   criadoEm: string;
   atendente_nome: string;
   atendente_matricula: string;
+  atendente_telefone: string;
   loja_nome: string;
   loja_cnpj: string;
   loja_cidade: string;
   loja_uf: string;
   lead_nome: string;
+  lead_cpf: string;
   lead_email: string;
   lead_telefone: string;
   lead_interesse: string;
@@ -92,6 +101,14 @@ interface CadastroItem {
   }>;
 }
 
+interface AccessKeyItem {
+  id: string;
+  label: string;
+  criadoEm: string;
+  ultimoUsoEm: string | null;
+  ativa: boolean;
+}
+
 const STATUS_BADGE: Record<CadastroStatus, { label: string; cls: string }> = {
   pendente: { label: "Pendente", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" },
   em_analise: { label: "Em Análise", cls: "bg-sky-500/15 text-sky-700 dark:text-sky-300" },
@@ -100,10 +117,14 @@ const STATUS_BADGE: Record<CadastroStatus, { label: string; cls: string }> = {
 };
 
 export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
-  const [tab, setTab] = useState<TabKey>("overview");
+  const [tab, setTab] = useState<TabKey>("cadastros");
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [cadastros, setCadastros] = useState<CadastroItem[]>([]);
   const [totalCadastros, setTotalCadastros] = useState(0);
+  const [keys, setKeys] = useState<AccessKeyItem[]>([]);
+  const [newKeyLabel, setNewKeyLabel] = useState("");
+  const [generatedPlainKey, setGeneratedPlainKey] = useState<string | null>(null);
+
   const [statusFilter, setStatusFilter] = useState<CadastroStatus | "all">("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -115,14 +136,20 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [siteDescription, setSiteDescription] = useState("");
   const [etapa3Modo, setEtapa3Modo] = useState<"whatsapp" | "agente_contato">("agente_contato");
   const [whatsappNumero, setWhatsappNumero] = useState("");
+  const [brandVersion, setBrandVersion] = useState("1");
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3500);
   };
 
+  const copyText = (text: string, label: string) => {
+    void navigator.clipboard?.writeText(text);
+    showToast(`${label} copiado.`);
+  };
+
   const loadOverview = useCallback(async () => {
-    const res = await fetch("/api/admin/overview");
+    const res = await fetch("/api/gerenciamento/overview");
     if (res.status === 401) {
       onLogout();
       return;
@@ -130,20 +157,21 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     const data = (await res.json()) as OverviewResponse & { ok?: boolean };
     if (data.ok) {
       setOverview(data);
-      setSiteTitle(data.config.siteTitle);
-      setSiteDescription(data.config.siteDescription);
+      setSiteTitle((prev) => prev || data.config.siteTitle);
+      setSiteDescription((prev) => prev || data.config.siteDescription);
       setEtapa3Modo(data.config.etapa3Modo);
       setWhatsappNumero(data.config.whatsappNumero);
+      setBrandVersion(data.config.atualizadoEm);
     }
   }, [onLogout]);
 
   const loadCadastros = useCallback(async () => {
     const params = new URLSearchParams({
       status: statusFilter,
-      limit: "20",
+      limit: "25",
       ...(search.trim() ? { search: search.trim() } : {}),
     });
-    const res = await fetch(`/api/admin/cadastros?${params.toString()}`);
+    const res = await fetch(`/api/gerenciamento/cadastros?${params.toString()}`);
     if (res.status === 401) {
       onLogout();
       return;
@@ -159,21 +187,33 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     }
   }, [onLogout, search, statusFilter]);
 
+  const loadKeys = useCallback(async () => {
+    const res = await fetch("/api/gerenciamento/keys");
+    if (res.ok) {
+      const data = (await res.json()) as { ok?: boolean; keys?: AccessKeyItem[] };
+      if (data.ok) setKeys(data.keys ?? []);
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
     setLoading(true);
     try {
-      await Promise.all([loadOverview(), loadCadastros()]);
+      await Promise.all([loadOverview(), loadCadastros(), loadKeys()]);
     } finally {
       setLoading(false);
     }
-  }, [loadCadastros, loadOverview]);
+  }, [loadCadastros, loadKeys, loadOverview]);
 
   useEffect(() => {
     void refreshAll();
-  }, [refreshAll]);
+    const timer = setInterval(() => {
+      void Promise.all([loadOverview(), loadCadastros()]);
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [loadCadastros, loadOverview, refreshAll]);
 
   async function handleStatusChange(id: string, nextStatus: CadastroStatus) {
-    const res = await fetch(`/api/admin/cadastros/${encodeURIComponent(id)}`, {
+    const res = await fetch(`/api/gerenciamento/cadastros/${encodeURIComponent(id)}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ status: nextStatus, nota: nota.trim() || undefined }),
@@ -187,13 +227,13 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
   async function handleSaveBrand(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch("/api/admin/brand", {
+    const res = await fetch("/api/gerenciamento/brand", {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ siteTitle, siteDescription, etapa3Modo, whatsappNumero }),
     });
     if (res.ok) {
-      showToast("Configurações de marca e atendimento salvas.");
+      showToast("Configurações de marca e atendimento sincronizadas.");
       await loadOverview();
     } else {
       showToast("Erro ao salvar configurações.");
@@ -201,41 +241,90 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   }
 
   async function handleAiSuggest() {
-    const res = await fetch("/api/admin/brand/ai", { method: "POST" });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      title?: string;
-      description?: string;
-    };
+    const res = await fetch("/api/gerenciamento/brand/ai", { method: "POST" });
+    const data = (await res.json()) as { ok?: boolean; title?: string; description?: string };
     if (res.ok && data.ok && data.title && data.description) {
       setSiteTitle(data.title);
       setSiteDescription(data.description);
-      showToast("Sugestão inteligente aplicada nos campos. Clique em Salvar para publicar.");
+      showToast("Sugestão inteligente aplicada. Clique em Salvar para publicar.");
     }
   }
 
-  function handleUploadImage(kind: "logo" | "favicon", file: File | undefined) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = typeof reader.result === "string" ? reader.result : "";
-      const res = await fetch("/api/admin/brand/upload", {
+  const uploadDataUrl = useCallback(
+    async (kind: "logo" | "favicon", dataUrl: string) => {
+      const res = await fetch("/api/gerenciamento/brand/upload", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind, dataUrl }),
       });
       if (res.ok) {
-        showToast(kind === "logo" ? "Logo atualizada com sucesso." : "Favicon atualizado.");
+        showToast(kind === "logo" ? "Logo atualizada e sincronizada." : "Favicon atualizado.");
+        setBrandVersion(String(Date.now()));
         await loadOverview();
       } else {
-        showToast("Falha ao enviar imagem (máx. 2 MB).");
+        showToast("Falha ao enviar imagem (use PNG, JPG, WEBP ou SVG até 2 MB).");
       }
+    },
+    [loadOverview],
+  );
+
+  function handleFileInput(kind: "logo" | "favicon", file: File | undefined) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") void uploadDataUrl(kind, reader.result);
     };
     reader.readAsDataURL(file);
   }
 
+  function handlePasteAsset(kind: "logo" | "favicon", e: React.ClipboardEvent) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          handleFileInput(kind, file);
+          return;
+        }
+      }
+    }
+    const text = e.clipboardData?.getData("text/plain")?.trim() ?? "";
+    if (text.startsWith("data:image/")) {
+      e.preventDefault();
+      void uploadDataUrl(kind, text);
+    }
+  }
+
+  async function handleCreateKey(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/gerenciamento/keys", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ label: newKeyLabel.trim() || "Operador" }),
+    });
+    const data = (await res.json()) as { ok?: boolean; plainKey?: string };
+    if (res.ok && data.ok && data.plainKey) {
+      setGeneratedPlainKey(data.plainKey);
+      setNewKeyLabel("");
+      showToast("Nova senha única criada. Copie agora!");
+      await loadKeys();
+    }
+  }
+
+  async function handleRevokeKey(id: string) {
+    const res = await fetch(`/api/gerenciamento/keys/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      showToast("Senha revogada.");
+      await loadKeys();
+    }
+  }
+
   async function handleLogoutClick() {
-    await fetch("/api/admin/logout", { method: "POST" });
+    await fetch("/api/gerenciamento/logout", { method: "POST" });
     onLogout();
   }
 
@@ -247,15 +336,22 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
             <img
-              src="/api/brand/logo"
+              src={`/api/brand/logo?v=${encodeURIComponent(brandVersion)}`}
               alt="Logo"
-              className="h-9 w-auto rounded-lg bg-white p-1 object-contain"
+              onError={(e) => {
+                if (!e.currentTarget.src.endsWith("/logo.png")) {
+                  e.currentTarget.src = "/logo.png";
+                }
+              }}
+              className="h-9 w-9 shrink-0 rounded-lg bg-white p-1 object-contain"
             />
             <div>
               <h1 className="text-sm font-extrabold leading-tight">
-                Painel Admin · Ponto de Coleta
+                Painel de Gerenciamento · Ponto de Coleta
               </h1>
-              <p className="text-[11px] opacity-75">Gestão de Atendimento, Suporte e Segurança</p>
+              <p className="text-[11px] opacity-75">
+                Leads, Contatos, Marca & Segurança Sincronizada
+              </p>
             </div>
           </div>
 
@@ -265,13 +361,13 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               onClick={() => void refreshAll()}
               className="inline-flex items-center gap-1.5 rounded-xl bg-ink-foreground/10 px-3 py-1.5 text-xs font-semibold hover:bg-ink-foreground/20"
             >
-              <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Atualizar
+              <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} /> Sincronizar
             </button>
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 rounded-xl bg-ink-foreground/10 px-3 py-1.5 text-xs font-semibold hover:bg-ink-foreground/20"
             >
-              <ExternalLink className="size-3.5" /> Ver Site
+              <ExternalLink className="size-3.5" /> Site Público
             </Link>
             <button
               type="button"
@@ -286,10 +382,10 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2">
           {(
             [
+              { id: "cadastros", label: `Leads & Contatos (${totalCadastros})`, icon: Users },
               { id: "overview", label: "Visão Geral", icon: LayoutDashboard },
-              { id: "cadastros", label: `Cadastros (${totalCadastros})`, icon: Users },
-              { id: "marca", label: "Marca & Atendimento", icon: Palette },
-              { id: "seguranca", label: "Segurança", icon: ShieldAlert },
+              { id: "marca", label: "Marca, Logo & SEO", icon: Palette },
+              { id: "seguranca", label: "Senhas Únicas & Blindagem", icon: ShieldAlert },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
             <button
@@ -320,13 +416,13 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
-                  label: "Cadastros Hoje",
+                  label: "Leads Hoje",
                   value: overview.summary.cadastrosHoje,
                   sub: `Total geral: ${overview.summary.totalGeralCadastros}`,
                   icon: FileCheck2,
                 },
                 {
-                  label: "Entradas Hoje",
+                  label: "Acessos Hoje",
                   value: overview.summary.entradas,
                   sub: `Ativos agora: ${overview.summary.ativosAgora}`,
                   icon: Activity,
@@ -338,7 +434,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   icon: Users,
                 },
                 {
-                  label: "Alertas / Bloqueios",
+                  label: "Bloqueios de Segurança",
                   value: overview.security.totalBloqueados,
                   sub: `Últimas 24h: ${overview.security.ultimas24h}`,
                   icon: ShieldAlert,
@@ -357,7 +453,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-                <h2 className="text-sm font-extrabold">Funil de Solicitações</h2>
+                <h2 className="text-sm font-extrabold">Funil de Atendimento</h2>
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
                   {(Object.keys(STATUS_BADGE) as CadastroStatus[]).map((st) => (
                     <div key={st} className="rounded-xl bg-muted/50 p-3">
@@ -411,12 +507,12 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         {tab === "cadastros" && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[220px]">
+              <div className="relative min-w-[220px] flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar protocolo, loja, responsável ou cidade..."
+                  placeholder="Buscar por protocolo, lead, loja ou cidade..."
                   className="w-full rounded-xl border border-input bg-card py-2 pl-9 pr-3 text-xs outline-none focus:border-primary"
                 />
               </div>
@@ -437,7 +533,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               <div className="space-y-2 lg:col-span-5">
                 {cadastros.length === 0 ? (
                   <div className="rounded-2xl border border-border bg-card p-6 text-center text-xs text-muted-foreground">
-                    Nenhum cadastro encontrado.
+                    Nenhum lead cadastrado ainda.
                   </div>
                 ) : (
                   cadastros.map((c) => (
@@ -459,9 +555,14 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                           {STATUS_BADGE[c.status].label}
                         </span>
                       </div>
-                      <div className="mt-1 text-sm font-bold">{c.loja_nome}</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {c.lead_nome} · {c.loja_cidade}/{c.loja_uf}
+                      <div className="mt-1 text-sm font-bold">{c.lead_nome}</div>
+                      <div className="text-xs font-medium text-foreground/80">{c.loja_nome}</div>
+                      <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                        <span>{c.lead_telefone}</span>
+                        <span>·</span>
+                        <span>
+                          {c.loja_cidade}/{c.loja_uf}
+                        </span>
                       </div>
                     </button>
                   ))
@@ -474,9 +575,11 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                       <div>
                         <span className="text-xs font-bold text-muted-foreground">
-                          {selected.protocolo}
+                          {selected.protocolo} ·{" "}
+                          {new Date(selected.criadoEm).toLocaleString("pt-BR")}
                         </span>
-                        <h3 className="text-lg font-extrabold">{selected.loja_nome}</h3>
+                        <h3 className="text-lg font-extrabold">{selected.lead_nome}</h3>
+                        <p className="text-xs text-muted-foreground">{selected.loja_nome}</p>
                       </div>
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_BADGE[selected.status].cls}`}
@@ -486,27 +589,71 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                     </div>
 
                     <div className="mt-4 grid gap-3 text-xs sm:grid-cols-2">
-                      <div className="rounded-xl bg-muted/40 p-3">
-                        <div className="font-bold text-muted-foreground">Responsável / Lead</div>
-                        <div className="mt-1 font-semibold">{selected.lead_nome}</div>
-                        <div>{selected.lead_email}</div>
-                        <div>{selected.lead_telefone}</div>
+                      <div className="space-y-1.5 rounded-xl bg-muted/40 p-3">
+                        <div className="font-bold text-muted-foreground">Contato do Lead</div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 font-semibold">
+                            <Phone className="size-3.5 text-primary" /> {selected.lead_telefone}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => copyText(selected.lead_telefone, "Telefone")}
+                              className="rounded-md bg-background p-1 hover:bg-muted"
+                              title="Copiar telefone"
+                            >
+                              <Copy className="size-3" />
+                            </button>
+                            <a
+                              href={`https://wa.me/55${selected.lead_telefone.replace(/\D/g, "")}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="rounded-md bg-emerald-500/15 p-1 text-emerald-600 hover:bg-emerald-500/25"
+                              title="Abrir no WhatsApp"
+                            >
+                              <MessageCircle className="size-3" />
+                            </a>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 truncate">
+                            <Mail className="size-3.5 shrink-0 text-primary" />{" "}
+                            {selected.lead_email}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => copyText(selected.lead_email, "E-mail")}
+                            className="rounded-md bg-background p-1 hover:bg-muted"
+                            title="Copiar e-mail"
+                          >
+                            <Copy className="size-3" />
+                          </button>
+                        </div>
+                        <div>CPF: {selected.lead_cpf}</div>
+                        <div>Interesse: {selected.lead_interesse}</div>
                       </div>
-                      <div className="rounded-xl bg-muted/40 p-3">
-                        <div className="font-bold text-muted-foreground">Unidade / Atendente</div>
-                        <div className="mt-1 font-semibold">CNPJ: {selected.loja_cnpj}</div>
+
+                      <div className="space-y-1.5 rounded-xl bg-muted/40 p-3">
+                        <div className="font-bold text-muted-foreground">Loja & Atendente</div>
+                        <div className="font-semibold">CNPJ: {selected.loja_cnpj}</div>
                         <div>
-                          {selected.loja_cidade}/{selected.loja_uf}
+                          Local: {selected.loja_cidade}/{selected.loja_uf}
                         </div>
                         <div>
                           Atendente: {selected.atendente_nome} ({selected.atendente_matricula})
                         </div>
+                        <div>Tel. Atendente: {selected.atendente_telefone}</div>
+                        {selected.lead_observacoes && (
+                          <div className="text-muted-foreground">
+                            Obs.: {selected.lead_observacoes}
+                          </div>
+                        )}
                       </div>
                     </div>
 
                     <div className="mt-4 space-y-2 border-t border-border pt-4">
                       <label className="block text-xs font-bold">
-                        Atualizar Status / Nota de Suporte
+                        Atualizar Status / Nota de Atendimento
                       </label>
                       <input
                         value={nota}
@@ -549,7 +696,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-border bg-card p-6 text-center text-xs text-muted-foreground">
-                    Selecione um cadastro à esquerda para gerenciar.
+                    Selecione um lead à esquerda para visualizar os contatos.
                   </div>
                 )}
               </div>
@@ -564,7 +711,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-7"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-extrabold">Identidade & Atendimento Online</h2>
+                <h2 className="text-sm font-extrabold">Título, Descrição & Atendimento</h2>
                 <button
                   type="button"
                   onClick={() => void handleAiSuggest()}
@@ -595,9 +742,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-bold">
-                    Modo Pós-Cadastro (Etapa 3)
-                  </label>
+                  <label className="mb-1 block text-xs font-bold">Modo Pós-Cadastro</label>
                   <select
                     value={etapa3Modo}
                     onChange={(e) => setEtapa3Modo(e.target.value as "whatsapp" | "agente_contato")}
@@ -608,9 +753,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold">
-                    WhatsApp de Suporte (DDI+DDD+Num)
-                  </label>
+                  <label className="mb-1 block text-xs font-bold">WhatsApp de Suporte</label>
                   <input
                     value={whatsappNumero}
                     onChange={(e) => setWhatsappNumero(e.target.value)}
@@ -624,92 +767,173 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 type="submit"
                 className="rounded-xl bg-primary px-4 py-2.5 text-xs font-extrabold text-primary-foreground"
               >
-                Salvar Configurações
+                Salvar & Sincronizar no Site
               </button>
             </form>
 
             <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-5">
-              <h2 className="text-sm font-extrabold">Logo & Favicon (PNG)</h2>
+              <h2 className="text-sm font-extrabold">Logo & Favicon (Anexar, Arrastar ou Colar)</h2>
               <div className="space-y-3 text-xs">
-                <div className="rounded-xl border border-border p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold">Logo Principal</span>
-                    <img
-                      src="/api/brand/logo"
-                      alt="Logo atual"
-                      className="h-8 rounded bg-white p-0.5"
-                    />
+                {(["logo", "favicon"] as const).map((kind) => (
+                  <div
+                    key={kind}
+                    tabIndex={0}
+                    onPaste={(e) => handlePasteAsset(kind, e)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleFileInput(kind, e.dataTransfer.files?.[0]);
+                    }}
+                    className="rounded-xl border border-dashed border-border p-3 outline-none transition focus:border-primary"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold">
+                        {kind === "logo" ? "Logo Principal (PNG/SVG)" : "Favicon (PNG/ICO)"}
+                      </span>
+                      <img
+                        src={`/api/brand/${kind}?v=${encodeURIComponent(brandVersion)}`}
+                        alt={kind}
+                        onError={(e) => {
+                          e.currentTarget.src = `/${kind}.png`;
+                        }}
+                        className="h-8 w-8 rounded bg-white p-0.5 object-contain"
+                      />
+                    </div>
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                      <ClipboardPaste className="size-3.5" /> Clique aqui e pressione{" "}
+                      <kbd className="rounded bg-muted px-1">Ctrl+V</kbd> para colar uma imagem, ou
+                      arraste/anexe:
+                    </p>
+                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 font-semibold hover:bg-muted/80">
+                      <Upload className="size-3.5" /> Anexar arquivo
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon"
+                        className="hidden"
+                        onChange={(e) => handleFileInput(kind, e.target.files?.[0])}
+                      />
+                    </label>
                   </div>
-                  <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 font-semibold hover:bg-muted/80">
-                    <Upload className="size-3.5" /> Enviar nova Logo
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                      className="hidden"
-                      onChange={(e) => handleUploadImage("logo", e.target.files?.[0])}
-                    />
-                  </label>
-                </div>
-
-                <div className="rounded-xl border border-border p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold">Favicon</span>
-                    <img
-                      src="/api/brand/favicon"
-                      alt="Favicon atual"
-                      className="h-7 w-7 rounded bg-white p-0.5"
-                    />
-                  </div>
-                  <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5 font-semibold hover:bg-muted/80">
-                    <Upload className="size-3.5" /> Enviar novo Favicon
-                    <input
-                      type="file"
-                      accept="image/png,image/x-icon,image/svg+xml"
-                      className="hidden"
-                      onChange={(e) => handleUploadImage("favicon", e.target.files?.[0])}
-                    />
-                  </label>
-                </div>
+                ))}
               </div>
             </div>
           </div>
         )}
 
         {tab === "seguranca" && overview && (
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
-            <h2 className="text-sm font-extrabold">Eventos de Segurança & Blindagem</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Total de eventos: {overview.security.totalEventos} · Bloqueios ativos:{" "}
-              {overview.security.totalBloqueados}
-            </p>
-            <div className="mt-4 space-y-2">
-              {overview.security.recentes.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Nenhum evento de segurança registrado.
-                </p>
-              ) : (
-                overview.security.recentes.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2 text-xs"
-                  >
-                    <div>
-                      <span className="font-bold uppercase">{ev.tipo}</span>{" "}
-                      <span className="text-muted-foreground">({ev.rota})</span>
-                      <div className="text-[11px] text-muted-foreground">{ev.detalhe}</div>
-                    </div>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        ev.bloqueado
-                          ? "bg-rose-500/15 text-rose-600"
-                          : "bg-amber-500/15 text-amber-600"
-                      }`}
-                    >
-                      {ev.bloqueado ? "Bloqueado" : ev.severidade}
-                    </span>
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-5">
+              <div className="flex items-center gap-2">
+                <KeyRound className="size-4 text-primary" />
+                <h2 className="text-sm font-extrabold">Senhas de Acesso Únicas</h2>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Gere senhas únicas com hash SHA-256 no servidor. Cada senha pode ser revogada a
+                qualquer momento.
+              </p>
+
+              <form onSubmit={handleCreateKey} className="flex gap-2">
+                <input
+                  value={newKeyLabel}
+                  onChange={(e) => setNewKeyLabel(e.target.value)}
+                  placeholder="Ex.: Atendente Maria"
+                  className="flex-1 rounded-xl border border-input bg-background px-3 py-2 text-xs outline-none focus:border-primary"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 rounded-xl bg-brand px-3 py-2 text-xs font-extrabold text-brand-foreground"
+                >
+                  <Plus className="size-3.5" /> Gerar
+                </button>
+              </form>
+
+              {generatedPlainKey && (
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs">
+                  <div className="font-bold text-emerald-700 dark:text-emerald-300">
+                    Copie sua nova senha única (exibida apenas uma vez):
                   </div>
-                ))
+                  <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-background px-2.5 py-1.5 font-mono text-[11px]">
+                    <span className="truncate">{generatedPlainKey}</span>
+                    <button
+                      type="button"
+                      onClick={() => copyText(generatedPlainKey, "Senha única")}
+                      className="rounded bg-muted p-1 hover:bg-muted/80"
+                    >
+                      <Copy className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
               )}
+
+              <div className="space-y-2">
+                {keys.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Nenhuma senha única criada.</p>
+                ) : (
+                  keys.map((k) => (
+                    <div
+                      key={k.id}
+                      className="flex items-center justify-between rounded-xl bg-muted/40 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold">{k.label}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {k.ativa ? "Ativa" : "Revogada"} ·{" "}
+                          {k.ultimoUsoEm
+                            ? `Último uso: ${new Date(k.ultimoUsoEm).toLocaleString("pt-BR")}`
+                            : "Nunca usada"}
+                        </div>
+                      </div>
+                      {k.ativa && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRevokeKey(k.id)}
+                          className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-500/10"
+                          title="Revogar senha"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card p-5 shadow-sm lg:col-span-7">
+              <h2 className="text-sm font-extrabold">Blindagem & Logs de Segurança</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Total de eventos: {overview.security.totalEventos} · Bloqueios ativos:{" "}
+                {overview.security.totalBloqueados}
+              </p>
+              <div className="mt-4 space-y-2">
+                {overview.security.recentes.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum evento de segurança registrado.
+                  </p>
+                ) : (
+                  overview.security.recentes.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-bold uppercase">{ev.tipo}</span>{" "}
+                        <span className="text-muted-foreground">({ev.rota})</span>
+                        <div className="text-[11px] text-muted-foreground">{ev.detalhe}</div>
+                      </div>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          ev.bloqueado
+                            ? "bg-rose-500/15 text-rose-600"
+                            : "bg-amber-500/15 text-amber-600"
+                        }`}
+                      >
+                        {ev.bloqueado ? "Bloqueado" : ev.severidade}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         )}

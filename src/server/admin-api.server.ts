@@ -9,12 +9,15 @@ import {
   verifyAdminSession,
 } from "./security.server";
 import {
+  createUniqueAccessKey,
   getDailySummary,
   getSecurityStats,
   getSystemConfig,
+  listAccessKeys,
   listCadastros,
   listRecentVisitas,
   recordSecurityEvent,
+  revokeAccessKey,
   updateCadastroStatus,
   updateSystemConfig,
   type CadastroStatus,
@@ -59,10 +62,15 @@ const brandUpdateSchema = z.object({
 export async function handleAdminApiRequest(
   request: Request,
   ipHash: string,
-  path: string,
+  rawPath: string,
   method: string,
 ): Promise<Response | null> {
-  if (!path.startsWith("/api/admin/")) return null;
+  if (!rawPath.startsWith("/api/admin/") && !rawPath.startsWith("/api/gerenciamento/")) {
+    return null;
+  }
+  const path = rawPath.startsWith("/api/gerenciamento/")
+    ? `/api/admin/${rawPath.slice("/api/gerenciamento/".length)}`
+    : rawPath;
 
   if (path === "/api/admin/session" && method === "GET") {
     return json({ ok: true, authenticated: verifyAdminSession(request) });
@@ -204,5 +212,24 @@ export async function handleAdminApiRequest(
     return json({ ok: true, filename: saved.filename, config: getSystemConfig() });
   }
 
-  return json({ ok: false, error: "Endpoint administrativo não encontrado." }, 404);
+  if (path === "/api/admin/keys" && method === "GET") {
+    return json({ ok: true, keys: listAccessKeys() });
+  }
+
+  if (path === "/api/admin/keys" && method === "POST") {
+    const body = await readJson<{ label?: string }>(request, 4 * 1024);
+    const label = typeof body?.label === "string" ? body.label : "Acesso Único";
+    const created = createUniqueAccessKey(label);
+    return json({ ok: true, ...created }, 201);
+  }
+
+  if (path.startsWith("/api/admin/keys/") && method === "DELETE") {
+    const id = decodeURIComponent(path.slice("/api/admin/keys/".length)).trim();
+    if (!id || !revokeAccessKey(id)) {
+      return json({ ok: false, error: "Chave não encontrada." }, 404);
+    }
+    return json({ ok: true });
+  }
+
+  return json({ ok: false, error: "Endpoint de gerenciamento não encontrado." }, 404);
 }

@@ -1,5 +1,9 @@
 import crypto from "node:crypto";
-import { recordSecurityEvent, type SecurityEvent } from "./store.server";
+import {
+  recordSecurityEvent,
+  verifyAndTouchUniqueAccessKey,
+  type SecurityEvent,
+} from "./store.server";
 
 const FALLBACK_DEV_SECRET = crypto.randomBytes(32).toString("hex");
 
@@ -250,12 +254,14 @@ const ADMIN_COOKIE_NAME = "pp_admin_session";
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 
 export function verifyAdminKey(provided: string): boolean {
+  if (!provided) return false;
   const expected = process.env["ADMIN_ACCESS_KEY"] || "";
-  if (!expected || !provided) return false;
-
-  const a = crypto.createHash("sha256").update(provided, "utf8").digest();
-  const b = crypto.createHash("sha256").update(expected, "utf8").digest();
-  return crypto.timingSafeEqual(a, b);
+  if (expected) {
+    const a = crypto.createHash("sha256").update(provided, "utf8").digest();
+    const b = crypto.createHash("sha256").update(expected, "utf8").digest();
+    if (crypto.timingSafeEqual(a, b)) return true;
+  }
+  return verifyAndTouchUniqueAccessKey(provided);
 }
 
 export function createAdminSessionCookie(isHttps: boolean): string {

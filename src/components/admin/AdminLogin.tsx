@@ -14,13 +14,13 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!accessKey.trim()) {
-      setError("Informe a chave de acesso administrativa.");
+      setError("Informe a senha de acesso.");
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/login", {
+      const res = await fetch("/api/gerenciamento/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ accessKey: accessKey.trim() }),
@@ -44,12 +44,17 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
-              src="/logo.png"
+              src="/api/brand/logo"
               alt="Logo Ponto de Coleta"
-              className="h-10 w-auto rounded-xl bg-white p-1 object-contain shadow-sm"
+              onError={(e) => {
+                if (!e.currentTarget.src.endsWith("/logo.png")) {
+                  e.currentTarget.src = "/logo.png";
+                }
+              }}
+              className="h-10 w-10 shrink-0 rounded-xl bg-white p-1 object-contain shadow-sm"
             />
             <div>
-              <h1 className="text-base font-extrabold leading-tight">Painel Admin</h1>
+              <h1 className="text-base font-extrabold leading-tight">Painel de Gerenciamento</h1>
               <p className="text-xs text-muted-foreground">Ponto de Coleta · Gestão & Suporte</p>
             </div>
           </div>
@@ -61,20 +66,20 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
             <label
-              htmlFor="admin-key"
+              htmlFor="mgmt-key"
               className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted-foreground"
             >
-              Chave de Acesso (ADMIN_ACCESS_KEY)
+              Senha de Acesso Única
             </label>
             <div className="relative">
               <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
-                id="admin-key"
+                id="mgmt-key"
                 type="password"
                 autoComplete="current-password"
                 value={accessKey}
                 onChange={(e) => setAccessKey(e.target.value)}
-                placeholder="Digite sua chave de acesso"
+                placeholder="Digite sua senha de acesso"
                 className="w-full rounded-xl border border-input bg-background py-2.5 pl-9 pr-3 text-sm outline-none ring-brand/40 transition focus:border-primary focus:ring-2"
               />
             </div>
@@ -92,7 +97,7 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-extrabold text-brand-foreground shadow-md transition hover:opacity-95 disabled:opacity-60"
           >
             <Lock className="size-4" />
-            {loading ? "Validando acesso..." : "Entrar no Painel Admin"}
+            {loading ? "Validando acesso..." : "Acessar Gerenciamento"}
           </button>
         </form>
 
