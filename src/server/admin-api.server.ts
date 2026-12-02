@@ -13,6 +13,7 @@ import {
   createUniqueAccessKey,
   getDailySummary,
   getSecurityStats,
+  getStorageInfo,
   getSystemConfig,
   listAccessKeys,
   listActiveDrafts,
@@ -135,6 +136,7 @@ export async function handleAdminApiRequest(
       visitas: listRecentVisitas(15),
       drafts: listActiveDrafts(20),
       config: getSystemConfig(),
+      storage: getStorageInfo(),
     });
   }
 

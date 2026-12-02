@@ -4,6 +4,8 @@ import { verifySameOrigin } from "./security.server";
 import {
   buildWhatsAppRedirectUrl,
   createCadastro,
+  ensureStoreHydrated,
+  flushStore,
   getSystemConfig,
   recordClickEvent,
   recordEntry,
@@ -57,6 +59,21 @@ export async function handleApiRequest(request: Request, ipHash: string): Promis
     return json({ ok: true, status: "shielded" });
   }
 
+  await ensureStoreHydrated();
+  try {
+    return await handleApiRequestInner(request, url, path, method, ipHash);
+  } finally {
+    await flushStore();
+  }
+}
+
+async function handleApiRequestInner(
+  request: Request,
+  url: URL,
+  path: string,
+  method: string,
+  ipHash: string,
+): Promise<Response> {
   if (path === "/api/config/public" && method === "GET") {
     const cfg = getSystemConfig();
     return json({

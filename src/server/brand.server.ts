@@ -3,7 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { getSystemConfig, updateSystemConfig } from "./store.server";
+import {
+  getBrandAssetFromStore,
+  getSystemConfig,
+  setBrandAssetInStore,
+  updateSystemConfig,
+} from "./store.server";
 
 const execFileAsync = promisify(execFile);
 const BRAND_DIR = path.resolve(process.cwd(), "data", "brand");
@@ -47,6 +52,7 @@ export function saveBrandAsset(
   const filename = `${kind}.${cleanExt}`;
   const buffer = Buffer.from(bytes);
   brandMemoryCache.set(kind, { bytes: buffer, mime });
+  setBrandAssetInStore(kind, buffer.toString("base64"), mime);
 
   for (const dir of [BRAND_DIR, TMP_BRAND_DIR]) {
     try {
@@ -71,6 +77,14 @@ export function saveBrandAsset(
 export function readBrandAsset(kind: BrandAssetKind): { bytes: Buffer; mime: string } | null {
   const cached = brandMemoryCache.get(kind);
   if (cached) return cached;
+
+  const stored = getBrandAssetFromStore(kind);
+  if (stored?.base64) {
+    const bytes = Buffer.from(stored.base64, "base64");
+    const entry = { bytes, mime: stored.mime };
+    brandMemoryCache.set(kind, entry);
+    return entry;
+  }
 
   const cfg = getSystemConfig();
   const filename =

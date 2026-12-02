@@ -4,6 +4,12 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { soDigitos, type CadastroInput } from "@/lib/validacoes";
 import { isValidThemeId, type BrandThemeId } from "@/lib/themes";
+import {
+  detectStorageMode,
+  remoteGetJson,
+  remoteSetJson,
+  type StorageMode,
+} from "./remote-kv.server";
 
 export type CadastroStatus = "pendente" | "em_analise" | "aprovado" | "rejeitado";
 
@@ -128,6 +134,13 @@ export interface AccessKeyRecord {
   ativa: boolean;
 }
 
+export interface BrandAssetEntry {
+  base64: string;
+  mime: string;
+}
+
+export type BrandAssetSlot = "logo" | "favicon" | "hero" | "operacao" | "fachada";
+
 interface DatabaseState {
   cadastros: CadastroRecord[];
   visitas: VisitaRecord[];
@@ -137,6 +150,7 @@ interface DatabaseState {
   resumosEnviados: string[];
   accessKeys: AccessKeyRecord[];
   config: SystemConfig;
+  brandAssets?: Partial<Record<BrandAssetSlot, BrandAssetEntry>>;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), "data");
@@ -172,12 +186,68 @@ function emptyState(): DatabaseState {
     resumosEnviados: [],
     accessKeys: [],
     config: defaultConfig(),
+    brandAssets: {},
   };
 }
 
 let cachedState: DatabaseState | null = null;
 let lastLoadedMtime = 0;
+let lastRemoteHydrateMs = 0;
+let pendingRemoteSync: Promise<boolean> | null = null;
 let testMode = false;
+
+function normalizeParsedState(parsed: Partial<DatabaseState>): DatabaseState {
+  return {
+    cadastros: Array.isArray(parsed.cadastros) ? parsed.cadastros : [],
+    visitas: Array.isArray(parsed.visitas) ? parsed.visitas : [],
+    drafts: Array.isArray(parsed.drafts) ? parsed.drafts : [],
+    clicks: Array.isArray(parsed.clicks) ? parsed.clicks : [],
+    segurancaLogs: Array.isArray(parsed.segurancaLogs) ? parsed.segurancaLogs : [],
+    resumosEnviados: Array.isArray(parsed.resumosEnviados) ? parsed.resumosEnviados : [],
+    accessKeys: Array.isArray(parsed.accessKeys) ? parsed.accessKeys : [],
+    brandAssets:
+      parsed.brandAssets && typeof parsed.brandAssets === "object" ? parsed.brandAssets : {},
+    config: parsed.config?.etapa3Modo
+      ? {
+          ...defaultConfig(),
+          etapa3Modo: parsed.config.etapa3Modo === "whatsapp" ? "whatsapp" : "agente_contato",
+          whatsappNumero:
+            typeof parsed.config.whatsappNumero === "string" ? parsed.config.whatsappNumero : "",
+          ...(typeof parsed.config.siteTitle === "string" && parsed.config.siteTitle
+            ? { siteTitle: parsed.config.siteTitle }
+            : {}),
+          ...(typeof parsed.config.siteDescription === "string" && parsed.config.siteDescription
+            ? { siteDescription: parsed.config.siteDescription }
+            : {}),
+          ...(typeof parsed.config.logoFile === "string" && parsed.config.logoFile
+            ? { logoFile: parsed.config.logoFile }
+            : {}),
+          ...(typeof parsed.config.faviconFile === "string" && parsed.config.faviconFile
+            ? { faviconFile: parsed.config.faviconFile }
+            : {}),
+          ...(typeof parsed.config.heroFile === "string" && parsed.config.heroFile
+            ? { heroFile: parsed.config.heroFile }
+            : {}),
+          ...(typeof parsed.config.operacaoFile === "string" && parsed.config.operacaoFile
+            ? { operacaoFile: parsed.config.operacaoFile }
+            : {}),
+          ...(typeof parsed.config.fachadaFile === "string" && parsed.config.fachadaFile
+            ? { fachadaFile: parsed.config.fachadaFile }
+            : {}),
+          ...(isValidThemeId(parsed.config.themeId) ? { themeId: parsed.config.themeId } : {}),
+          ...(typeof parsed.config.whatsappMensagemTemplate === "string" &&
+          parsed.config.whatsappMensagemTemplate
+            ? { whatsappMensagemTemplate: parsed.config.whatsappMensagemTemplate }
+            : {}),
+          ...(typeof parsed.config.mensagemAtendimento === "string" &&
+          parsed.config.mensagemAtendimento
+            ? { mensagemAtendimento: parsed.config.mensagemAtendimento }
+            : {}),
+          atualizadoEm: parsed.config.atualizadoEm ?? new Date().toISOString(),
+        }
+      : defaultConfig(),
+  };
+}
 
 function resolveReadableDbFile(): { file: string; mtimeMs: number } | null {
   let best: { file: string; mtimeMs: number } | null = null;
@@ -207,56 +277,7 @@ function loadState(): DatabaseState {
       const raw = fs.readFileSync(found.file, "utf8");
       const parsed = JSON.parse(raw) as Partial<DatabaseState>;
       lastLoadedMtime = found.mtimeMs;
-      cachedState = {
-        cadastros: Array.isArray(parsed.cadastros) ? parsed.cadastros : [],
-        visitas: Array.isArray(parsed.visitas) ? parsed.visitas : [],
-        drafts: Array.isArray(parsed.drafts) ? parsed.drafts : [],
-        clicks: Array.isArray(parsed.clicks) ? parsed.clicks : [],
-        segurancaLogs: Array.isArray(parsed.segurancaLogs) ? parsed.segurancaLogs : [],
-        resumosEnviados: Array.isArray(parsed.resumosEnviados) ? parsed.resumosEnviados : [],
-        accessKeys: Array.isArray(parsed.accessKeys) ? parsed.accessKeys : [],
-        config: parsed.config?.etapa3Modo
-          ? {
-              ...defaultConfig(),
-              etapa3Modo: parsed.config.etapa3Modo === "whatsapp" ? "whatsapp" : "agente_contato",
-              whatsappNumero:
-                typeof parsed.config.whatsappNumero === "string"
-                  ? parsed.config.whatsappNumero
-                  : "",
-              ...(typeof parsed.config.siteTitle === "string" && parsed.config.siteTitle
-                ? { siteTitle: parsed.config.siteTitle }
-                : {}),
-              ...(typeof parsed.config.siteDescription === "string" && parsed.config.siteDescription
-                ? { siteDescription: parsed.config.siteDescription }
-                : {}),
-              ...(typeof parsed.config.logoFile === "string" && parsed.config.logoFile
-                ? { logoFile: parsed.config.logoFile }
-                : {}),
-              ...(typeof parsed.config.faviconFile === "string" && parsed.config.faviconFile
-                ? { faviconFile: parsed.config.faviconFile }
-                : {}),
-              ...(typeof parsed.config.heroFile === "string" && parsed.config.heroFile
-                ? { heroFile: parsed.config.heroFile }
-                : {}),
-              ...(typeof parsed.config.operacaoFile === "string" && parsed.config.operacaoFile
-                ? { operacaoFile: parsed.config.operacaoFile }
-                : {}),
-              ...(typeof parsed.config.fachadaFile === "string" && parsed.config.fachadaFile
-                ? { fachadaFile: parsed.config.fachadaFile }
-                : {}),
-              ...(isValidThemeId(parsed.config.themeId) ? { themeId: parsed.config.themeId } : {}),
-              ...(typeof parsed.config.whatsappMensagemTemplate === "string" &&
-              parsed.config.whatsappMensagemTemplate
-                ? { whatsappMensagemTemplate: parsed.config.whatsappMensagemTemplate }
-                : {}),
-              ...(typeof parsed.config.mensagemAtendimento === "string" &&
-              parsed.config.mensagemAtendimento
-                ? { mensagemAtendimento: parsed.config.mensagemAtendimento }
-                : {}),
-              atualizadoEm: parsed.config.atualizadoEm ?? new Date().toISOString(),
-            }
-          : defaultConfig(),
-      };
+      cachedState = normalizeParsedState(parsed);
       return cachedState;
     }
   } catch (err) {
@@ -269,6 +290,11 @@ function loadState(): DatabaseState {
 function saveState(state: DatabaseState): void {
   cachedState = state;
   if (testMode) return;
+  const storage = detectStorageMode();
+  if (storage.mode === "postgres" || storage.mode === "redis" || storage.mode === "supabase") {
+    pendingRemoteSync = remoteSetJson("ponto_parceiro_state", state);
+    lastRemoteHydrateMs = Date.now();
+  }
   const jsonText = JSON.stringify(state, null, 2);
   for (const [dir, file] of [
     [DATA_DIR, DB_FILE],
@@ -289,9 +315,55 @@ function saveState(state: DatabaseState): void {
   }
 }
 
+export function getStorageInfo(): { mode: StorageMode; persistent: boolean } {
+  return detectStorageMode();
+}
+
+export async function ensureStoreHydrated(force = false): Promise<void> {
+  if (testMode) return;
+  const storage = detectStorageMode();
+  if (storage.mode !== "postgres" && storage.mode !== "redis" && storage.mode !== "supabase") {
+    return;
+  }
+  const now = Date.now();
+  if (!force && cachedState && now - lastRemoteHydrateMs < 1500) {
+    return;
+  }
+  const remote = await remoteGetJson<Partial<DatabaseState>>("ponto_parceiro_state");
+  lastRemoteHydrateMs = Date.now();
+  if (remote) {
+    cachedState = normalizeParsedState(remote);
+  }
+}
+
+export async function flushStore(): Promise<void> {
+  if (testMode || !pendingRemoteSync) return;
+  try {
+    await pendingRemoteSync;
+  } finally {
+    pendingRemoteSync = null;
+  }
+}
+
+export function getBrandAssetFromStore(slot: BrandAssetSlot): BrandAssetEntry | null {
+  const state = loadState();
+  return state.brandAssets?.[slot] ?? null;
+}
+
+export function setBrandAssetInStore(slot: BrandAssetSlot, base64: string, mime: string): void {
+  const state = loadState();
+  state.brandAssets = {
+    ...(state.brandAssets ?? {}),
+    [slot]: { base64, mime },
+  };
+  saveState(state);
+}
+
 export function resetStoreForTests(): void {
   testMode = true;
   lastLoadedMtime = 0;
+  lastRemoteHydrateMs = 0;
+  pendingRemoteSync = null;
   cachedState = emptyState();
 }
 
